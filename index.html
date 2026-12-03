@@ -165,9 +165,9 @@ const TY=n=>{n=String(n||'').toLowerCase();return n.endsWith('.exe')?'exe':n.end
 const NRM=n=>String(n||'').toLowerCase().replace(/[\s._-]+/g,'');
 const BASE=n=>NRM(String(n||'').toLowerCase().replace(/\.(tar\.gz|tgz|exe|apk)$/,'').replace(/[\s._-]*v?\d.*$/,''));
 async function ghRel(r,fresh){const ck='gh:'+r;if(!fresh)try{const c=JSON.parse(sessionStorage.getItem(ck));if(c)return c}catch(e){}
-const x=await fetch('https://api.github.com/repos/'+r+'/releases/latest',{headers:{Accept:'application/vnd.github+json'},cache:'no-store'});
-if(!x.ok)throw Error(x.status==404?'W repo nie ma jeszcze wydań (Releases).':x.status==403?'GitHub chwilowo blokuje sprawdzanie (limit). Spróbuj za godzinę.':'GitHub: błąd '+x.status);
-const j=await x.json(),c={tag:j.tag_name||j.name||'',assets:(j.assets||[]).map(a=>({n:a.name,u:a.browser_download_url}))};try{sessionStorage.setItem(ck,JSON.stringify(c))}catch(e){}return c}
+const x=await fetch('https://api.github.com/repos/'+r+'/releases?per_page=10',{headers:{Accept:'application/vnd.github+json'},cache:'no-store'});
+if(!x.ok)throw Error(x.status==404?'Nie znaleziono repo. Sprawdź link (i czy repo jest publiczne).':x.status==403?'GitHub chwilowo blokuje sprawdzanie (limit). Spróbuj za godzinę.':'GitHub: błąd '+x.status);
+const j=(await x.json()).find(v=>!v.draft);if(!j)throw Error('W repo nie ma jeszcze wydań (Releases).');const c={tag:j.tag_name||j.name||'',assets:(j.assets||[]).map(a=>({n:a.name,u:a.browser_download_url}))};try{sessionStorage.setItem(ck,JSON.stringify(c))}catch(e){}return c}
 async function ghUpd(o,fresh){const r=ghRepo(o.repo);if(!r)return{ch:0};const rel=await ghRel(r,fresh),F=(o.files||(o.file?[o.file]:[])).slice();let ch=0;
 const types=F.length?[...new Set(F.map(f=>TY(f.n)).filter(Boolean))]:['exe','apk','tgz'];
 for(const t of types){const cur=F.findIndex(f=>TY(f.n)==t),b=cur<0?BASE(o.name):BASE(F[cur].n);if(!b)continue;
