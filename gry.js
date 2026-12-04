@@ -1,4 +1,4 @@
-/* Minigry Chicken Studio: Walnij lisa, Kurczak strzelec, Ucieczka przed lisem, Kurza Liga.
+/* Minigry Chicken Studio: Walnij lisa, Kurczak strzelec, Ucieczka przed lisem, Kurza Liga, Ziarenko po ziarenku, Obrona kurnika.
    Kazda gra rysuje sie na <canvas> 960x540 i sama sie sprzata, gdy canvas zniknie ze strony. */
 (function(){
 'use strict';
@@ -400,11 +400,189 @@ function liga(box){
       panel(g,res.w>0?'Wygrana! 🏆':res.w<0?'Przegrana':'Remis',ls,'Kliknij, żeby wrócić do menu');if(newSkin)chk(g,760,200,60,newSkin[0],false)}});
 }
 
+/* =========================================================
+   5. ZIARENKO PO ZIARENKU (waz z kurczaczkow)
+   ========================================================= */
+function waz(box){
+  const c=mk(box),g=c.getContext('2d'),k=keys(),p={},CS=40,NC=22,NR=11,X0=40,Y0=84,COLS=['#F28C28','#6BBF59','#5aa9e6','#e85d75','#9b6bd6','#F5C518'];
+  let st='start',S=[],dir={x:1,y:0},q=[],acc=0,score=0,best=ST.get('waz',0),rec=false,grain=null,gold=null,goldT=0,T=0,fx=[],sw=null,dead=0;
+  const cx=x=>X0+x*CS+CS/2,cy=y=>Y0+y*CS+CS/2;COLS.forEach(cimg);
+  const busy=(x,y)=>S.some(s=>s.x==x&&s.y==y)||(grain&&grain.x==x&&grain.y==y)||(gold&&gold.x==x&&gold.y==y);
+  function spot(){const f=[];for(let x=0;x<NC;x++)for(let y=0;y<NR;y++)if(!busy(x,y))f.push({x,y,t:Math.random()*6});return f.length?f[Math.random()*f.length|0]:null}
+  function reset(){S=[];for(let i=0;i<3;i++)S.push({x:6-i,y:5,px:5-i,py:5,r:true,c:i?COLS[(i-1)%COLS.length]:'#F5C518'});
+    dir={x:1,y:0};q=[];acc=0;score=0;rec=false;fx=[];gold=null;goldT=10;grain=null;grain=spot();st='play'}
+  function turn(x,y){const l=q.length?q[q.length-1]:dir;if(q.length<3&&!(x==l.x&&y==l.y)&&!(x==-l.x&&y==-l.y))q.push({x,y})}
+  const speed=()=>Math.max(.075,.16-score*.0025);
+  function step(){if(q.length)dir=q.shift();const h=S[0],nx=h.x+dir.x,ny=h.y+dir.y;
+    const eat=grain&&nx==grain.x&&ny==grain.y,eg=gold&&nx==gold.x&&ny==gold.y,grow=eat||eg;
+    if(nx<0||ny<0||nx>=NC||ny>=NR||S.some((s,i)=>(i<S.length-1||grow)&&s.x==nx&&s.y==ny)){
+      st='end';dead=0;S.forEach(s=>{s.px=s.x;s.py=s.y});if(score>best){best=score;rec=true;ST.set('waz',best)}return}
+    const t=S[S.length-1],tail={x:t.x,y:t.y,px:t.x,py:t.y,r:t.r};
+    for(let i=S.length-1;i>0;i--){const s=S[i],o=S[i-1];s.px=s.x;s.py=s.y;s.x=o.x;s.y=o.y;if(s.x!=s.px)s.r=s.x>s.px}
+    h.px=h.x;h.py=h.y;h.x=nx;h.y=ny;if(dir.x)h.r=dir.x>0;
+    if(grow){S.push({...tail,c:COLS[(S.length-1)%COLS.length]});
+      if(eat){score++;fx.push({x:cx(nx),y:cy(ny)-28,s:'+1',t:0});grain=spot()}
+      else{score+=3;S.push({...tail,c:COLS[(S.length-1)%COLS.length]});fx.push({x:cx(nx),y:cy(ny)-28,s:'Złote ziarno! +3',t:0});gold=null;goldT=12+Math.random()*8}}}
+  c.addEventListener('pointerdown',e=>{e.preventDefault();c.focus();if(st!='play'){if(st=='start'||dead>.6)reset();return}sw=pt(c,e)});
+  c.addEventListener('pointerup',e=>{if(!sw||st!='play')return;const b=pt(c,e),dx=b.x-sw.x,dy=b.y-sw.y;sw=null;
+    if(Math.hypot(dx,dy)>24){if(Math.abs(dx)>Math.abs(dy))turn(Math.sign(dx),0);else turn(0,Math.sign(dy));return}
+    const l=q.length?q[q.length-1]:dir,h=S[0];if(l.x)turn(0,b.y<cy(h.y)?-1:1);else turn(b.x<cx(h.x)?-1:1,0)});
+  c.addEventListener('pointercancel',()=>sw=null);
+  c._dbg=()=>({S,dir,step,turn,get st(){return st},set:o=>{if(o.score!=null)score=o.score;if(o.grain)grain=o.grain;if(o.gold)gold=o.gold}});
+  run(c,k,dt=>{T+=dt;dead+=dt;
+    if(st!='play'&&(edge(k,p,'Space')|edge(k,p,'Enter'))&&(st=='start'||dead>.6))reset();
+    if(st=='play'){
+      if(edge(k,p,'ArrowUp')|edge(k,p,'KeyW'))turn(0,-1);if(edge(k,p,'ArrowDown')|edge(k,p,'KeyS'))turn(0,1);
+      if(edge(k,p,'ArrowLeft')|edge(k,p,'KeyA'))turn(-1,0);if(edge(k,p,'ArrowRight')|edge(k,p,'KeyD'))turn(1,0);
+      acc+=dt;let sp=speed();while(acc>=sp&&st=='play'){acc-=sp;step();sp=speed()}
+      goldT-=dt;if(!gold&&goldT<=0){gold=spot();if(gold)gold.life=6}
+      if(gold){gold.life-=dt;if(gold.life<=0){gold=null;goldT=12+Math.random()*8}}}
+    /* rysowanie */
+    const fr=st=='play'?Math.min(1,acc/speed()):1;
+    g.fillStyle='#8fd16a';g.fillRect(0,0,960,540);g.fillStyle='#86c962';
+    for(let x=0;x<NC;x++)for(let y=0;y<NR;y++)if((x+y)%2)g.fillRect(X0+x*CS,Y0+y*CS,CS,CS);
+    g.fillStyle='rgba(255,255,255,.75)';g.fillRect(0,0,960,64);
+    g.strokeStyle=OUT;g.lineWidth=3;g.fillStyle='#a9713b';const X1=X0+NC*CS,Y1=Y0+NR*CS;
+    for(let x=X0-6;x<=X1;x+=40){rr(g,x,Y0-14,10,18,2);g.fill();g.stroke();rr(g,x,Y1-4,10,18,2);g.fill();g.stroke()}
+    for(let y=Y0;y<=Y1;y+=40){rr(g,X0-14,y,18,10,2);g.fill();g.stroke();rr(g,X1-4,y,18,10,2);g.fill();g.stroke()}
+    g.strokeRect(X0,Y0,X1-X0,Y1-Y0);
+    if(grain){grain.t+=dt;const x=cx(grain.x),y=cy(grain.y);g.fillStyle='#f4b400';for(let i=0;i<5;i++){g.beginPath();g.ellipse(x+Math.cos(i*1.3)*9,y+Math.sin(i*2.1)*6+Math.sin(grain.t*3)*1.5,6,4,i,0,7);g.fill();g.strokeStyle='#a87400';g.lineWidth=1.5;g.stroke()}}
+    if(gold&&(gold.life>1.5||Math.sin(T*20)>0)){const s=1+Math.sin(T*8)*.12;g.save();g.translate(cx(gold.x),cy(gold.y));g.scale(s,s);g.lineWidth=3;g.fillStyle='#ffd700';g.strokeStyle=OUT;g.beginPath();g.ellipse(0,0,9,17,.3,0,7);g.fill();g.stroke();g.fillStyle='#6BBF59';g.beginPath();g.moveTo(-2,10);g.quadraticCurveTo(-18,16,-14,-4);g.quadraticCurveTo(-8,6,-2,10);g.fill();g.stroke();g.restore()}
+    for(let i=S.length-1;i>=0;i--){const s=S[i],x=cx(s.px+(s.x-s.px)*fr),y=cy(s.py+(s.y-s.py)*fr);
+      if(i){const hop=st=='play'?Math.abs(Math.sin(T*10+i*.8))*3:0;chk(g,x,y-4-hop,32,s.c,s.r)}else chk(g,x,y-6,48,'#F5C518',s.r)}
+    if(st=='end'&&S[0])stars(g,cx(S[0].x),cy(S[0].y)-34,T);
+    txt(g,'Ziarno: '+score,24,34,28,OUT,'left');txt(g,'Rekord: '+best,480,34,22);txt(g,'Kurczaczki: '+Math.max(0,S.length-1),936,34,24,OUT,'right');
+    fx.forEach(f=>{f.t+=dt;g.globalAlpha=Math.max(0,1-f.t/1.2);txt(g,f.s,f.x,f.y-f.t*40,22,'#1f6f3a')});g.globalAlpha=1;fx=fx.filter(f=>f.t<1.2);
+    if(st=='start')panel(g,'Ziarenko po ziarenku',['Zbieraj ziarno, a za Tobą pomaszerują kurczaczki!','Nie wpadaj na płot ani na własny ogonek.','Złote ziarno: +3 i dwa kurczaczki naraz.','Strzałki/WASD albo przesuń palcem.'],'Kliknij albo naciśnij spację, żeby zacząć');
+    if(st=='end')panel(g,'Ups! Koniec marszu',['Zebrane ziarno: '+score+' · Kurczaczki: '+(S.length-1),rec?'Nowy rekord! 🎉':'Rekord: '+best],'Kliknij, żeby zagrać jeszcze raz');
+  });
+}
+
+/* =========================================================
+   6. OBRONA KURNIKA (tower defense)
+   ========================================================= */
+function scarecrow(g,x,y,s,w){g.save();g.translate(x,y);g.scale(s,s);g.rotate(Math.sin(w||0)*.06);g.lineWidth=3;g.strokeStyle=OUT;g.lineJoin='round';
+  g.fillStyle='#8b5a2b';g.fillRect(-3,-10,6,34);g.strokeRect(-3,-10,6,34);g.fillRect(-24,-6,48,6);g.strokeRect(-24,-6,48,6);
+  g.fillStyle='#f2c94c';for(const d of[-1,1]){g.beginPath();g.moveTo(d*22,-4);g.lineTo(d*32,-10);g.lineTo(d*32,2);g.closePath();g.fill();g.stroke()}
+  g.fillStyle='#d9534f';g.beginPath();g.moveTo(-16,-8);g.lineTo(16,-8);g.lineTo(12,14);g.lineTo(-12,14);g.closePath();g.fill();g.stroke();
+  g.fillStyle='#f3d9a4';g.beginPath();g.arc(0,-20,10,0,7);g.fill();g.stroke();
+  g.fillStyle=OUT;for(const d of[-1,1]){g.beginPath();g.arc(d*4,-21,1.8,0,7);g.fill()}
+  g.fillStyle='#a0703c';g.beginPath();g.ellipse(0,-28,17,4,0,0,7);g.fill();g.stroke();rr(g,-8,-41,16,13,3);g.fill();g.stroke();g.restore()}
+function fence(g,x,y,s){g.save();g.translate(x,y);g.scale(s,s);g.lineWidth=3;g.strokeStyle=OUT;g.lineJoin='round';g.fillStyle='#b07a3c';
+  for(const px of[-13,0,13]){g.beginPath();g.moveTo(px-5,16);g.lineTo(px-5,-12);g.lineTo(px,-18);g.lineTo(px+5,-12);g.lineTo(px+5,16);g.closePath();g.fill();g.stroke()}
+  g.fillStyle='#c88d4a';rr(g,-20,-7,40,7,2);g.fill();g.stroke();rr(g,-20,5,40,7,2);g.fill();g.stroke();g.restore()}
+function kurnik(box){
+  const c=mk(box),g=c.getContext('2d'),k=keys(),p={},CS=40,NC=24,NR=12,Y0=60;
+  const WP=[[-1,2],[4,2],[4,9],[10,9],[10,2],[16,2],[16,9],[20,9],[20,5],[22,5]];
+  const PX=WP.map(([x,y])=>({x:x*CS+20,y:Y0+y*CS+20})),PC={};let END=0;
+  for(let i=0;i<WP.length-1;i++){let[x,y]=WP[i];const[bx,by]=WP[i+1],sx=Math.sign(bx-x),sy=Math.sign(by-y);while(x!=bx||y!=by){if(x>=0)PC[x+','+y]=END;x+=sx;y+=sy;END+=CS}}
+  function at(d){for(let i=0;i<PX.length-1;i++){const a=PX[i],b=PX[i+1],l=Math.hypot(b.x-a.x,b.y-a.y);
+    if(d<=l||i==PX.length-2){const t=Math.max(0,Math.min(1,d/l));return{x:a.x+(b.x-a.x)*t,y:a.y+(b.y-a.y)*t,dx:Math.sign(b.x-a.x)}}d-=l}}
+  const TOOLS=[{id:'kura',n:'Kura',cost:50},{id:'plot',n:'Płot',cost:20},{id:'strach',n:'Strach',cost:40}];
+  const KL=[{r:125,rate:.85,dmg:1},{r:150,rate:.6,dmg:1.6},{r:175,rate:.42,dmg:2.4}],UP=[60,110],KCOL=['#F5C518','#F28C28','#e85d75'],SR=100;
+  const BT=[...TOOLS.map((t,i)=>({...t,x:396+i*104,w:98})),{id:'spd',x:710,w:66},{id:'go',x:784,w:168}];
+  let st='start',tw={},F=[],E=[],Q=[],fx=[],money=150,lives=10,wave=0,spawnT=0,tool='kura',hv=null,spd=1,T=0,best=ST.get('kurnik',0),rec=false,dead=0;
+  const kurC=(x,y)=>x>=22&&y>=3&&y<=7;KCOL.forEach(cimg);
+  function reset(){tw={};F=[];E=[];Q=[];fx=[];money=150;lives=10;wave=0;spd=1;rec=false;st='build'}
+  function mkWave(n){const hp=3*Math.pow(1.22,n-1),L=[];for(let i=0;i<4+n*2;i++)L.push({k:'n',hp,sp:50,rw:5,s:.6,dmg:1,gap:.9});
+    if(n>=3)for(let i=0;i<=n/2;i++)L.splice(1+Math.random()*L.length|0,0,{k:'f',hp:hp*.55,sp:96,rw:5,s:.5,dmg:1,gap:.55});
+    if(n%5==0)for(let i=0;i<n/5;i++)L.push({k:'b',hp:hp*9,sp:32,rw:35,s:.9,dmg:3,gap:1.6});return L}
+  const say=(x,y,s,col,big)=>fx.push({x,y,s,t:0,c:col,big});
+  function startWave(){if(st!='build')return;wave++;Q=mkWave(wave);spawnT=0;st='wave';say(480,300,'Fala '+wave+'!'+(wave%5==0?' Uwaga, wielki lis!':''),'#7b5cf0',1)}
+  function cellAt(q){const x=Math.floor(q.x/CS),y=Math.floor((q.y-Y0)/CS);return q.y>=Y0&&x>=0&&x<NC&&y>=0&&y<NR?{x,y}:null}
+  function canPlace(tl,x,y){const key=x+','+y;if(tw[key]||kurC(x,y))return false;const onP=key in PC;
+    if(tl=='plot')return onP&&x>=1&&!F.some(f=>Math.abs(f.d-PC[key])<34);return!onP}
+  function click(q){
+    if(st=='start'){reset();return}if(st=='end'){if(dead>.6)reset();return}
+    if(q.y<Y0){for(const b of BT)if(q.x>=b.x&&q.x<=b.x+b.w){if(b.id=='go')startWave();else if(b.id=='spd')spd=spd==1?2:1;else tool=b.id}return}
+    const ce=cellAt(q);if(!ce)return;const key=ce.x+','+ce.y,t=tw[key];
+    if(t){if(t.t=='kura'){if(t.lv>=3)say(t.cx,t.cy-34,'Najwyższy poziom!','#7b5cf0');
+        else if(money>=UP[t.lv-1]){money-=UP[t.lv-1];t.lv++;say(t.cx,t.cy-34,'Ulepszona! Poziom '+t.lv,'#1f6f3a')}
+        else say(t.cx,t.cy-34,'Ulepszenie: '+UP[t.lv-1]+' ziarna','#d9534f')}return}
+    const tl=TOOLS.find(o=>o.id==tool);
+    if(!canPlace(tool,ce.x,ce.y)){say(q.x,q.y-24,tool=='plot'?'Płot stawiasz na ścieżce':'Tu nie można postawić','#d9534f');return}
+    if(money<tl.cost){say(q.x,q.y-24,'Za mało ziarna','#d9534f');return}
+    money-=tl.cost;tw[key]={t:tool,x:ce.x,y:ce.y,cx:ce.x*CS+20,cy:Y0+ce.y*CS+20,lv:1,cd:0,hp:8,max:8,d:PC[key],face:true,ph:Math.random()*6}}
+  c.addEventListener('pointerdown',e=>{e.preventDefault();c.focus();hv=pt(c,e);click(hv)});
+  c.addEventListener('pointermove',e=>{hv=pt(c,e)});c.addEventListener('pointerleave',()=>hv=null);
+  function step(dt){
+    if(st=='wave'){spawnT-=dt;if(Q.length&&spawnT<=0){const o=Q.shift();F.push({...o,max:o.hp,d:-20,x:-20,y:PX[0].y,r:true,ph:0});spawnT=o.gap}}
+    const L=Object.values(tw);F.sort((a,b)=>b.d-a.d);let lim=1e9;
+    for(const f of F){let sl=1;for(const t of L)if(t.t=='strach'&&Math.hypot(t.cx-f.x,t.cy-f.y)<SR)sl=f.k=='b'?.65:.45;f.slow=sl<1;
+      let bl=null;for(const t of L)if(t.t=='plot'&&t.hp>0&&t.d>f.d&&t.d-f.d<30&&(!bl||t.d<bl.d))bl=t;
+      if(bl){bl.hp-=dt*f.dmg;f.ph+=dt*8;f.bite=1;if(bl.hp<=0){delete tw[bl.x+','+bl.y];say(bl.cx,bl.cy-24,'Płot przegryziony!','#d9534f')}}
+      else{const nd=Math.max(f.d,Math.min(f.d+f.sp*sl*dt,lim));f.ph+=(nd-f.d)*.25;f.d=nd;f.bite=0}
+      lim=(bl||f.d>=lim-.01)?f.d-26:1e9;
+      const q=at(f.d);f.x=q.x;f.y=q.y;if(q.dx)f.r=q.dx>0;
+      if(f.d>=END-22&&!f.dead){f.dead=1;lives=Math.max(0,lives-f.dmg);say(905,150,'-'+f.dmg+' jajk'+(f.dmg>1?'a':'o')+'!','#d9534f')}}
+    for(const t of L)if(t.t=='kura'){t.cd-=dt;const K=KL[t.lv-1];if(t.cd<=0){let tg=null;
+      for(const f of F)if(!f.dead&&f.d>0&&Math.hypot(f.x-t.cx,f.y-t.cy)<K.r&&(!tg||f.d>tg.d))tg=f;
+      if(tg){E.push({x:t.cx,y:t.cy-14,tg,dmg:K.dmg,tx:tg.x,ty:tg.y,rot:0});t.cd=K.rate;t.face=tg.x>t.cx}}}
+    for(const e of E){if(!e.tg.dead){e.tx=e.tg.x;e.ty=e.tg.y-6}const dx=e.tx-e.x,dy=e.ty-e.y,l=Math.hypot(dx,dy),s=560*dt;e.rot+=dt*12;
+      if(l<=s+8){e.done=1;if(!e.tg.dead){e.tg.hp-=e.dmg;if(e.tg.hp<=0){e.tg.dead=1;money+=e.tg.rw;say(e.tg.x,e.tg.y-30,'+'+e.tg.rw+' ziarna','#1f6f3a')}}}
+      else{e.x+=dx/l*s;e.y+=dy/l*s}}
+    E=E.filter(e=>!e.done);F=F.filter(f=>!f.dead);
+    if(lives<=0&&st!='end'){st='end';dead=0;return}
+    if(st=='wave'&&!Q.length&&!F.length){st='build';const b=15+wave*3;money+=b;say(480,300,'Fala '+wave+' przetrwana! +'+b+' ziarna','#1f6f3a',1);
+      if(wave>best){best=wave;rec=true;ST.set('kurnik',best)}}}
+  function ring(x,y,r){g.fillStyle='rgba(255,255,255,.2)';g.strokeStyle='rgba(43,33,24,.45)';g.lineWidth=2;g.beginPath();g.arc(x,y,r,0,7);g.fill();g.stroke()}
+  function icon(id,x,y){if(id=='kura')chk(g,x,y,34,'#F5C518',true);else if(id=='plot')fence(g,x,y+2,.7);else scarecrow(g,x,y+6,.62,0)}
+  function draw(dt){
+    g.fillStyle='#8fd16a';g.fillRect(0,0,960,540);g.fillStyle='#7fc35b';for(let i=0;i<60;i++){g.beginPath();g.ellipse((i*163)%960,Y0+(i*97)%480,18,7,0,0,7);g.fill()}
+    g.lineCap='round';g.lineJoin='round';g.beginPath();PX.forEach((q,i)=>i?g.lineTo(q.x,q.y):g.moveTo(q.x,q.y));g.strokeStyle='#8a6334';g.lineWidth=40;g.stroke();g.strokeStyle='#d6ab6a';g.lineWidth=32;g.stroke();g.lineCap='butt';
+    /* kurnik */
+    g.lineWidth=3;g.strokeStyle=OUT;g.fillStyle='#c0392b';rr(g,884,200,72,150,6);g.fill();g.stroke();
+    g.fillStyle='#8e2a20';g.beginPath();g.moveTo(872,208);g.lineTo(920,158);g.lineTo(968,208);g.closePath();g.fill();g.stroke();
+    g.fillStyle='#fff7e6';g.beginPath();g.arc(920,186,9,0,7);g.fill();g.stroke();
+    g.fillStyle='#4a2410';rr(g,880,258,28,44,6);g.fill();g.stroke();
+    g.strokeStyle='#fff';g.lineWidth=3;g.beginPath();g.moveTo(918,232);g.lineTo(946,232);g.moveTo(918,320);g.lineTo(946,320);g.stroke();
+    g.fillStyle='#a0703c';g.strokeStyle=OUT;g.beginPath();g.ellipse(920,398,40,13,0,0,7);g.fill();g.stroke();
+    for(let i=0;i<lives;i++)egg(g,892+(i%5)*14,392-(i/5|0)*12,.5);
+    /* podglad stawiania */
+    const hc=hv&&(st=='build'||st=='wave')?cellAt(hv):null;
+    if(hc){const t=tw[hc.x+','+hc.y],x=hc.x*CS+20,y=Y0+hc.y*CS+20;
+      if(t&&t.t=='kura'){ring(x,y,KL[t.lv-1].r);if(t.lv<3)txt(g,'Kliknij: ulepsz za '+UP[t.lv-1],x,y+34,15,money>=UP[t.lv-1]?'#1f6f3a':'#d9534f')}
+      else if(t&&t.t=='strach')ring(x,y,SR);
+      else if(!t){const ok=canPlace(tool,hc.x,hc.y);if(ok&&tool=='kura')ring(x,y,KL[0].r);if(ok&&tool=='strach')ring(x,y,SR);
+        g.fillStyle=ok?'rgba(255,255,255,.45)':'rgba(217,83,79,.4)';g.fillRect(hc.x*CS,Y0+hc.y*CS,CS,CS)}}
+    /* obiekty od gory do dolu */
+    const O=[...Object.values(tw).map(t=>({y:t.cy,t})),...F.map(f=>({y:f.y,f}))].sort((a,b)=>a.y-b.y);
+    for(const o of O){if(o.t){const t=o.t;
+        if(t.t=='kura'){g.fillStyle='#a0703c';g.strokeStyle=OUT;g.lineWidth=2.5;g.beginPath();g.ellipse(t.cx,t.cy+12,18,7,0,0,7);g.fill();g.stroke();
+          chk(g,t.cx,t.cy-2,40,KCOL[t.lv-1],t.face);if(t.lv>1)txt(g,'★'.repeat(t.lv-1),t.cx,t.cy+15,13,'#fff')}
+        else if(t.t=='strach')scarecrow(g,t.cx,t.cy+4,.8,T*2+t.ph);
+        else{fence(g,t.cx,t.cy,.95);if(t.hp<t.max){g.fillStyle='#fff';g.fillRect(t.cx-16,t.cy-26,32,5);g.fillStyle='#d9534f';g.fillRect(t.cx-16,t.cy-26,32*t.hp/t.max,5)}}}
+      else{const f=o.f;foxBody(g,f.x,f.y-4,f.s,f.r,f.slow,f.ph);const w=30*f.s/.6,hy=f.y-40*f.s/.6;
+        g.fillStyle='#fff';g.fillRect(f.x-w/2-1,hy-1,w+2,6);g.fillStyle=f.k=='b'?'#7b5cf0':'#d9534f';g.fillRect(f.x-w/2,hy,w*Math.max(0,f.hp/f.max),4);
+        if(f.bite&&Math.sin(T*14)>0)txt(g,'chrup!',f.x,hy-12,13,'#5a2a10')}}
+    E.forEach(e=>egg(g,e.x,e.y,.6,e.rot));
+    /* pasek */
+    g.fillStyle='rgba(255,255,255,.88)';g.fillRect(0,0,960,Y0-2);g.fillStyle=OUT;g.fillRect(0,Y0-2,960,2);
+    txt(g,'Ziarno: '+money,14,20,20,OUT,'left');txt(g,'Jajka: '+lives,14,44,18,'#5b4a3a','left');txt(g,'Fala: '+wave,200,20,20,OUT,'left');txt(g,'Rekord: '+best,200,44,16,'#5b4a3a','left');
+    for(const b of BT){const on=b.id==tool,dis=b.cost&&money<b.cost;
+      g.fillStyle=b.id=='go'?(st=='build'?'#7b5cf0':'#ddd6f7'):on?'#ffe48a':'#fff';rr(g,b.x,6,b.w,44,12);g.fill();g.lineWidth=on?4:2.5;g.strokeStyle=OUT;g.stroke();
+      if(b.cost){icon(b.id,b.x+24,28);txt(g,b.n,b.x+66,18,16,OUT);txt(g,String(b.cost),b.x+66,38,15,dis?'#d9534f':'#5b4a3a')}
+      else if(b.id=='spd')txt(g,spd==2?'⏩ x2':'▶ x1',b.x+b.w/2,28,16);
+      else txt(g,st=='wave'?'Fala trwa…':'Start fali ▶',b.x+b.w/2,28,19,st=='build'?'#fff':'#6a5fa0')}
+    if(st=='build'&&wave==0&&!Object.keys(tw).length){g.fillStyle='rgba(255,255,255,.9)';rr(g,190,498,580,32,12);g.fill();txt(g,'Postaw kury przy ścieżce, potem kliknij „Start fali”',480,514,17)}
+    fx.forEach(f=>{f.t+=dt;const L=f.big?2:1.2;g.globalAlpha=Math.max(0,1-f.t/L);txt(g,f.s,f.x,f.y-f.t*(f.big?14:36),f.big?34:17,f.c||'#1f6f3a')});g.globalAlpha=1;fx=fx.filter(f=>f.t<(f.big?2:1.2));
+    if(st=='start')panel(g,'Obrona kurnika',['Lisy idą ścieżką do kurnika. Nie oddaj jajek!','Kura (50) rzuca jajkami. Kliknij ją, żeby ulepszyć.','Płot (20) na ścieżce: lis musi go przegryźć.','Strach na wróble (40) spowalnia lisy obok.'],'Kliknij albo naciśnij spację, żeby zacząć');
+    if(st=='end')panel(g,'Lisy dobrały się do jajek!',['Przetrwane fale: '+(wave-1),rec?'Nowy rekord! 🎉':'Rekord: '+best+' fal'],'Kliknij, żeby zagrać jeszcze raz')}
+  c._dbg=()=>({tw,F,E,Q,PC,END,step,draw,click,startWave,get st(){return st},set:o=>{if(o.money!=null)money=o.money;if(o.lives!=null)lives=o.lives;if(o.wave!=null)wave=o.wave}});
+  run(c,k,dt=>{T+=dt;dead+=dt;
+    if(edge(k,p,'Space')|edge(k,p,'Enter')){if(st=='start'||(st=='end'&&dead>.6))reset();else startWave()}
+    if(edge(k,p,'Digit1'))tool='kura';if(edge(k,p,'Digit2'))tool='plot';if(edge(k,p,'Digit3'))tool='strach';if(edge(k,p,'KeyF'))spd=spd==1?2:1;
+    if(st=='build'||st=='wave')for(let i=0;i<spd;i++)step(dt);
+    draw(dt)});
+}
+
 /* ---------- lista gier dla strony ---------- */
 window.GRY=[
   {id:'lis',name:'Walnij lisa',built:1,run:walnij,pics:['img/gra-lis.jpg'],desc:'Lisy wyskakują z dziur w kurniku, a Ty je klepiesz! Masz 60 sekund. Seria trafień daje bonus, ale uważaj: za uderzenie kurczaka tracisz punkty.\n\nSterowanie: klik albo dotyk, a na klawiaturze Q W E · A S D · Z X C (każda litera to jedna dziura).'},
   {id:'proca',name:'Kurczak strzelec',built:1,run:proca,pics:['img/gra-proca.jpg'],desc:'Strzelaj jajkami z procy do wron na płocie! Z każdym poziomem wron jest więcej, a niektóre latają. Zostałe jajka dają bonus.\n\nSterowanie: przeciągnij do tyłu i puść (myszką albo palcem). Na klawiaturze strzałki celują, a spacja strzela.'},
   {id:'ucieczka',name:'Ucieczka przed lisem',built:1,run:ucieczka,pics:['img/gra-ucieczka.jpg'],desc:'Biegasz po podwórku, zbierasz ziarno i uciekasz przed lisami. Co 8 ziaren przychodzi nowy lis! Złota kukurydza na chwilę straszy lisy, a wtedy możesz je przegonić.\n\nSterowanie: strzałki albo WASD, a na telefonie przytrzymaj palec tam, gdzie kurczak ma biec.'},
-  {id:'liga',name:'Kurza Liga',built:1,run:liga,pics:['img/gra-liga.jpg'],desc:'Sport kurczaków! Labirynt i dwie drużyny 5 na 5: Ty i 4 boty przeciwko 5 botom. Rzucasz bombami usypiającymi. Masz tylko 1 bombę: po rzucie musisz się wycofać przez swoją bramę na obręcz labiryntu i przebiec po znikających kafelkach do gniazda po nową.\n\nJak zaśniesz, oglądasz mecz, aż boty się rozstrzygną (można przyspieszyć). Za każdy mecz dostajesz nową skórkę kurczaka.\n\nSterowanie: strzałki/WASD i spacja, a na telefonie przyciski na ekranie.'}
+  {id:'liga',name:'Kurza Liga',built:1,run:liga,pics:['img/gra-liga.jpg'],desc:'Sport kurczaków! Labirynt i dwie drużyny 5 na 5: Ty i 4 boty przeciwko 5 botom. Rzucasz bombami usypiającymi. Masz tylko 1 bombę: po rzucie musisz się wycofać przez swoją bramę na obręcz labiryntu i przebiec po znikających kafelkach do gniazda po nową.\n\nJak zaśniesz, oglądasz mecz, aż boty się rozstrzygną (można przyspieszyć). Za każdy mecz dostajesz nową skórkę kurczaka.\n\nSterowanie: strzałki/WASD i spacja, a na telefonie przyciski na ekranie.'},
+  {id:'waz',name:'Ziarenko po ziarenku',built:1,run:waz,pics:['img/gra-waz.jpg'],desc:'Zbierasz ziarno, a za Tobą maszerują kolejne kurczaczki! Im dłuższy ogonek, tym trudniej. Nie możesz wpaść na płot ani na własny ogonek. Złote ziarno daje +3 i dwa kurczaczki naraz, a z każdym ziarnem marsz jest trochę szybszy.\n\nSterowanie: strzałki albo WASD, a na telefonie przesuń palcem w stronę, w którą ma skręcić kurczak.'},
+  {id:'kurnik',name:'Obrona kurnika',built:1,run:kurnik,pics:['img/gra-kurnik.jpg'],desc:'Lisy idą ścieżką prosto do kurnika po jajka! Stawiasz przy ścieżce kury, które rzucają jajkami, płoty, które lisy muszą przegryźć, i strachy na wróble, które je spowalniają. Za każdego lisa dostajesz ziarno na nowe obrony. Co 5 fal przychodzi wielki lis.\n\nSterowanie: myszka albo dotyk. Klawisze 1, 2, 3 wybierają kurę, płot albo stracha, spacja zaczyna falę, a F przełącza przyspieszenie. Kliknij postawioną kurę, żeby ją ulepszyć.'}
 ];
 })();
