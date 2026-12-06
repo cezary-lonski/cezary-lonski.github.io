@@ -1,0 +1,131 @@
+<!DOCTYPE html>
+<html lang="pl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Chicken Football – Chicken Studio</title>
+<style>
+body{margin:0;background:#fff4d6;font-family:Nunito,system-ui,sans-serif;display:flex;flex-direction:column;align-items:center;min-height:100vh}
+h1{margin:10px 0 4px;color:#7a4b00;font-size:22px}
+canvas{max-width:96vw;border:4px solid #7a4b00;border-radius:12px;touch-action:none;background:#3c9d3c}
+p{margin:6px;color:#7a4b00;font-size:14px;text-align:center}
+</style></head><body>
+<h1>⚽ Chicken Football</h1>
+<canvas id="c" width="820" height="520"></canvas>
+<p>Ruch: mysz / palec (kurczak biegnie do kursora) albo WASD / strzałki · <b>Im szybciej biegniesz, tym mocniej kopiesz piłkę!</b><br>Ty (żółty pierścień) + bot + bramkarz kontra 3 boty (w tym bramkarz) · mecz trwa 90 s</p>
+<script>
+const cv=document.getElementById('c'),x=cv.getContext('2d'),W=820,H=520,GH=150,GY=(H-GH)/2,M=30; // M = margines boiska
+const img=n=>{const i=new Image();i.src='img/sprites/kurczak-'+n+'.png';return i};
+const SPR={A:img('4fa3e0'),B:img('e5534b')};
+const R=17,BR=9,MAXS=7.2,ACC=.22;
+let st='menu',sc,time,ball,pl,tx,ty,keys={},flash,msg,msgT,tick=0,best=+localStorage.getItem('chickenFootballBest')||0;
+function mk(team,home,me){return{team,hx:home[0],hy:home[1],x:home[0],y:home[1],vx:0,vy:0,f:team=='A'?-1:1,me,cd:0}}
+function lineup(){
+  pl=[mk('A',[M+330,H/2],1),mk('A',[M+200,H/2-100]),mk('A',[M+60,H/2]),
+      mk('B',[W-M-330,H/2]),mk('B',[W-M-200,H/2-100]),mk('B',[W-M-60,H/2])];
+  pl[2].gk=pl[5].gk=1;pl[0].f=-1;ball={x:W/2,y:H/2,vx:0,vy:0,spin:0};tx=pl[0].x;ty=pl[0].y;flash=0}
+function reset(){sc={A:0,B:0};time=90*60;lineup();msg='';msgT=0;st='play'}
+reset();st='menu';
+function pt(e){const r=cv.getBoundingClientRect();tx=(e.clientX-r.left)*W/r.width;ty=(e.clientY-r.top)*H/r.height}
+cv.addEventListener('pointermove',pt);
+cv.addEventListener('pointerdown',e=>{pt(e);if(st!='play')reset()});
+addEventListener('keydown',e=>{keys[e.key.toLowerCase()]=1;if(st!='play'&&(e.key==' '||e.key=='Enter'))reset();if(e.key.startsWith('Arrow')||e.key==' ')e.preventDefault()});
+addEventListener('keyup',e=>keys[e.key.toLowerCase()]=0);
+const sp=p=>Math.hypot(p.vx,p.vy);
+function steer(p,dx,dy,max){ // przyspieszanie ku kierunkowi: szybkość narasta z czasem biegu
+  const d=Math.hypot(dx,dy);if(d<4){p.vx*=.9;p.vy*=.9;return}
+  p.vx+=dx/d*ACC;p.vy+=dy/d*ACC;
+  const s=sp(p);if(s>max){p.vx*=max/s;p.vy*=max/s}
+  if(Math.abs(p.vx)>.5)p.f=p.vx<0?-1:1}
+function kick(p){
+  const dx=ball.x-p.x,dy=ball.y-p.y,d=Math.hypot(dx,dy)||1;
+  if(d>R+BR||p.cd>0)return;
+  const s=sp(p),nx=dx/d,ny=dy/d;
+  const power=2.2+s*1.9;                 // <- im szybciej biegniesz, tym mocniejszy strzał
+  const toward=Math.max(0,(p.vx*nx+p.vy*ny)/(s||1)); // kierunek biegu względem piłki
+  const pw=power*(.45+.55*toward);
+  ball.vx=nx*pw+p.vx*.35;ball.vy=ny*pw+p.vy*.35;
+  ball.x=p.x+nx*(R+BR+1);ball.y=p.y+ny*(R+BR+1);p.cd=12;
+  if(p.me){flash=Math.min(1,s/MAXS);if(s>MAXS*.8){msg='MOCNY STRZAŁ!';msgT=40}}
+}
+function botAI(p,i){
+  const goalX=p.team=='A'?W-M:M, ownX=p.team=='A'?M:W-M;
+  if(p.gk){ // bramkarz: stoi przed bramką i śledzi piłkę, wybiega gdy piłka jest blisko
+    const near=Math.hypot(ball.x-ownX,ball.y-H/2)<150&&Math.abs(ball.vx)<2;
+    const gx=near?ball.x:ownX+(p.team=='A'?42:-42),gy=Math.max(GY+14,Math.min(GY+GH-14,ball.y));
+    return steer(p,gx-p.x,gy-p.y,MAXS*.7)}
+  const team=pl.filter(q=>q.team==p.team&&!q.gk),mates=team.filter(q=>!q.me);
+  const dist=q=>Math.hypot(ball.x-q.x,ball.y-q.y);
+  const chaser=[...(p.team=='B'?team:mates)].sort((a,b)=>dist(a)-dist(b))[0]; // gracz-człowiek nie jest brany pod uwagę jako „goniący"
+  let gx,gy;
+  if(p===chaser){ // ustaw się za piłką względem bramki rywala, potem biegnij przez piłkę
+    const ax=goalX-ball.x,ay=H/2-ball.y,al=Math.hypot(ax,ay)||1;
+    const bx=ball.x-ax/al*28,by=ball.y-ay/al*28;
+    const behind=Math.hypot(p.x-bx,p.y-by)<34||((ball.x-p.x)*Math.sign(ax)>0&&Math.abs(ball.y-p.y)<40);
+    gx=behind?ball.x+ax/al*40:bx;gy=behind?ball.y+ay/al*40:by;
+  }else{ // pozycja obronna / pomocnicza, przesuwa się w stronę piłki
+    gx=p.hx+(ball.x-W/2)*.28;gy=p.hy+(ball.y-H/2)*.25;
+    if(Math.abs(ball.x-ownX)<200)gx=ownX+(p.team=='A'?70:-70);
+  }
+  steer(p,gx-p.x,gy-p.y,MAXS*.74);
+}
+function goal(team){
+  sc[team]++;msg=team=='A'?'GOL! ⚽':'Stracona bramka…';msgT=90;st='goal';setTimeout(()=>{if(st=='goal'){lineup();st='play'}},900)}
+function upd(){
+  tick++;if(msgT>0)msgT--;if(flash>0)flash-=.04;
+  if(st!='play')return;
+  time--;
+  const k=keys,me=pl[0];
+  let dx=(k.d||k.arrowright?1:0)-(k.a||k.arrowleft?1:0),dy=(k.s||k.arrowdown?1:0)-(k.w||k.arrowup?1:0);
+  if(dx||dy){const l=Math.hypot(dx,dy);tx=me.x+dx/l*80;ty=me.y+dy/l*80}
+  steer(me,tx-me.x,ty-me.y,MAXS);
+  pl.forEach((p,i)=>{if(!p.me)botAI(p,i);p.cd>0&&p.cd--;
+    p.x+=p.vx;p.y+=p.vy;p.vx*=.985;p.vy*=.985;
+    p.x=Math.max(M+R,Math.min(W-M-R,p.x));p.y=Math.max(M+R,Math.min(H-M-R,p.y))});
+  // zderzenia zawodników
+  for(let i=0;i<pl.length;i++)for(let j=i+1;j<pl.length;j++){const a=pl[i],b=pl[j],dx=b.x-a.x,dy=b.y-a.y,d=Math.hypot(dx,dy);
+    if(d<R*2&&d>0){const o=(R*2-d)/2,nx=dx/d,ny=dy/d;a.x-=nx*o;a.y-=ny*o;b.x+=nx*o;b.y+=ny*o}}
+  pl.forEach(kick);
+  ball.x+=ball.vx;ball.y+=ball.vy;ball.vx*=.987;ball.vy*=.987;
+  if(Math.hypot(ball.vx,ball.vy)<.03){ball.vx=ball.vy=0}
+  const inGoalY=ball.y>GY&&ball.y<GY+GH;
+  if(ball.y<M+BR){ball.y=M+BR;ball.vy*=-.8}if(ball.y>H-M-BR){ball.y=H-M-BR;ball.vy*=-.8}
+  if(ball.x<M+BR){if(inGoalY&&ball.x<M-4){return goal('B')}if(!inGoalY){ball.x=M+BR;ball.vx*=-.8}}
+  if(ball.x>W-M-BR){if(inGoalY&&ball.x>W-M+4){return goal('A')}if(!inGoalY){ball.x=W-M-BR;ball.vx*=-.8}}
+  if(inGoalY){if(ball.x<M-BR*.5&&ball.x>M-34){}} // piłka może wpaść do siatki
+  if(time<=0){st='over';const d=sc.A-sc.B;if(d>best){best=d;localStorage.setItem('chickenFootballBest',best)}}
+}
+function sprite(p){
+  x.save();x.translate(p.x,p.y);x.scale(p.f,1);
+  const im=SPR[p.team];if(im.complete&&im.naturalWidth)x.drawImage(im,-20,-19,40,38);else{x.fillStyle=p.team=='A'?'#4fa3e0':'#e5534b';x.fillRect(-16,-16,32,32)}
+  x.restore();
+  if(p.me){x.strokeStyle='#ffd23f';x.lineWidth=3;x.beginPath();x.arc(p.x,p.y+2,R+4,0,7);x.stroke()}
+}
+function draw(){
+  x.fillStyle='#3c9d3c';x.fillRect(0,0,W,H);
+  for(let i=0;i<10;i++){x.fillStyle=i%2?'#389838':'#42a642';x.fillRect(M+i*(W-2*M)/10,M,(W-2*M)/10,H-2*M)}
+  x.strokeStyle='#fffc';x.lineWidth=3;x.strokeRect(M,M,W-2*M,H-2*M);
+  x.beginPath();x.moveTo(W/2,M);x.lineTo(W/2,H-M);x.stroke();x.beginPath();x.arc(W/2,H/2,60,0,7);x.stroke();
+  x.strokeRect(M,H/2-95,90,190);x.strokeRect(W-M-90,H/2-95,90,190);
+  x.fillStyle='#0004';x.fillRect(M-22,GY,22,GH);x.fillRect(W-M,GY,22,GH);
+  x.strokeStyle='#fff';x.strokeRect(M-22,GY,22,GH);x.strokeRect(W-M,GY,22,GH);
+  // cień i piłka
+  x.fillStyle='#0003';x.beginPath();x.ellipse(ball.x+2,ball.y+4,BR,BR*.6,0,0,7);x.fill();
+  x.fillStyle='#fff';x.strokeStyle='#222';x.lineWidth=2;x.beginPath();x.arc(ball.x,ball.y,BR,0,7);x.fill();x.stroke();
+  x.fillStyle='#222';x.beginPath();x.arc(ball.x+Math.cos(tick*.1*Math.hypot(ball.vx,ball.vy)*.2)*3,ball.y,3,0,7);x.fill();
+  pl.slice().sort((a,b)=>a.y-b.y).forEach(sprite);
+  // pasek szybkości
+  const s=Math.min(1,sp(pl[0])/MAXS);
+  x.fillStyle='#0006';x.fillRect(M,H-24,200,12);x.fillStyle=s>.8?'#ff5a1f':s>.5?'#ffd23f':'#7ed957';x.fillRect(M,H-24,200*s,12);
+  x.strokeStyle='#fff';x.lineWidth=1.5;x.strokeRect(M,H-24,200,12);
+  x.fillStyle='#fff';x.font='bold 12px sans-serif';x.textAlign='left';x.fillText('SZYBKOŚĆ = MOC STRZAŁU',M+4,H-28);
+  // wynik
+  x.fillStyle='#000a';x.fillRect(W/2-90,4,180,26);x.fillStyle='#fff';x.font='bold 18px sans-serif';x.textAlign='center';
+  x.fillText('Ty '+sc.A+' : '+sc.B+' Boty   ⏱ '+Math.max(0,Math.ceil(time/60))+'s',W/2,23);
+  if(msgT>0&&st!='menu'){x.globalAlpha=Math.min(1,msgT/20);x.fillStyle=msg.startsWith('GOL')?'#ffd23f':'#fff';x.font='bold 40px sans-serif';x.strokeStyle='#000';x.lineWidth=5;x.strokeText(msg,W/2,H/2-90);x.fillText(msg,W/2,H/2-90);x.globalAlpha=1}
+  if(st=='menu'||st=='over'){x.fillStyle='rgba(255,244,214,.93)';x.fillRect(190,150,W-380,220);x.fillStyle='#7a4b00';
+    x.font='bold 32px sans-serif';x.fillText(st=='menu'?'Chicken Football':sc.A>sc.B?'Wygrałeś! 🏆':sc.A==sc.B?'Remis':'Przegrana',W/2,198);
+    x.font='18px sans-serif';
+    x.fillText(st=='menu'?'Rozpędź się i kopnij piłkę z całej siły':'Wynik: '+sc.A+' : '+sc.B+'   (najlepsza przewaga: '+best+')',W/2,238);
+    x.fillText('Ty + 2 boty (w tym bramkarz) kontra 3 boty · 90 s',W/2,270);
+    x.fillText('Kliknij lub spacja, aby '+(st=='menu'?'zagrać':'zagrać jeszcze raz'),W/2,325)}
+}
+(function loop(){upd();draw();requestAnimationFrame(loop)})();
+</script></body></html>

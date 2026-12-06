@@ -1,0 +1,68 @@
+<!DOCTYPE html>
+<html lang="pl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Łap jajka – Chicken Studio</title>
+<style>
+body{margin:0;background:#fff4d6;font-family:Nunito,system-ui,sans-serif;display:flex;flex-direction:column;align-items:center;min-height:100vh}
+h1{margin:10px 0 4px;color:#7a4b00;font-size:22px}
+canvas{max-width:96vw;border:4px solid #7a4b00;border-radius:12px;touch-action:none;background:#bfe6ff}
+p{margin:6px;color:#7a4b00;font-size:14px}
+</style></head><body>
+<h1>🥚 Łap jajka</h1>
+<canvas id="c" width="480" height="640"></canvas>
+<p>Mysz / palec / strzałki ← → · Biała +1 · Złota +5 · Zgniła = utrata życia · Combo mnoży punkty</p>
+<script>
+const cv=document.getElementById('c'),x=cv.getContext('2d'),W=480,H=640;
+const sp=new Image();sp.src='img/sprites/kurczak-f5c518.png';
+let st='menu',best=+localStorage.getItem('lapJajkaBest')||0;
+let px,score,lives,combo,eggs,parts,t,spawn,keys={},speed;
+const P={w:90,h:70};
+function reset(){px=W/2;score=0;lives=3;combo=0;eggs=[];parts=[];t=0;spawn=0;speed=2.2;st='play'}
+reset();st='menu';
+function addEgg(){const r=Math.random();const type=r<.08?'gold':r<.22?'bad':'norm';
+  eggs.push({x:30+Math.random()*(W-60),y:60,v:speed+Math.random()*1.2+(type=='gold'?1.5:0),type,rot:Math.random()*6})}
+function burst(X,Y,col){for(let i=0;i<10;i++)parts.push({x:X,y:Y,vx:(Math.random()-.5)*5,vy:-Math.random()*4,l:30,col})}
+function move(cx){const r=cv.getBoundingClientRect();px=Math.max(P.w/2,Math.min(W-P.w/2,(cx-r.left)*W/r.width))}
+cv.addEventListener('pointermove',e=>{if(st=='play')move(e.clientX)});
+cv.addEventListener('pointerdown',e=>{if(st!='play'){reset()}else move(e.clientX)});
+addEventListener('keydown',e=>{keys[e.key]=1;if(st!='play'&&(e.key==' '||e.key=='Enter'))reset()});
+addEventListener('keyup',e=>keys[e.key]=0);
+function upd(){
+  if(st!='play')return;t++;
+  if(keys.ArrowLeft)px=Math.max(P.w/2,px-7);if(keys.ArrowRight)px=Math.min(W-P.w/2,px+7);
+  speed=2.2+t/900; if(--spawn<=0){addEgg();spawn=Math.max(18,60-t/40)}
+  for(const e of eggs){e.y+=e.v;e.rot+=.05;
+    if(!e.d&&e.y>H-P.h-10&&e.y<H-20&&Math.abs(e.x-px)<P.w/2){e.d=1;
+      if(e.type=='bad'){lives--;combo=0;burst(e.x,e.y,'#6b7a2a')}
+      else{combo++;const m=1+Math.floor(combo/5);score+=(e.type=='gold'?5:1)*m;burst(e.x,e.y,e.type=='gold'?'#ffd700':'#fff')}}
+    else if(!e.d&&e.y>H-14){e.d=1;if(e.type!='bad'){lives--;combo=0}burst(e.x,H-14,'#f4e3b0')}}
+  eggs=eggs.filter(e=>!e.d);
+  for(const p of parts){p.x+=p.vx;p.y+=p.vy;p.vy+=.25;p.l--}parts=parts.filter(p=>p.l>0);
+  if(lives<=0){st='over';if(score>best){best=score;localStorage.setItem('lapJajkaBest',best)}}
+}
+function egg(e){x.save();x.translate(e.x,e.y);x.rotate(Math.sin(e.rot)*.4);
+  x.fillStyle=e.type=='gold'?'#ffd23f':e.type=='bad'?'#7d8b3a':'#fffaf0';x.strokeStyle='#7a4b00';x.lineWidth=2;
+  x.beginPath();x.ellipse(0,0,13,17,0,0,7);x.fill();x.stroke();
+  if(e.type=='bad'){x.fillStyle='#3d4515';x.fillRect(-5,-3,3,3);x.fillRect(3,-3,3,3);x.fillRect(-4,6,8,2)}
+  if(e.type=='gold'){x.fillStyle='#fff';x.fillRect(-6,-9,4,4)}x.restore()}
+function draw(){
+  x.fillStyle='#bfe6ff';x.fillRect(0,0,W,H);x.fillStyle='#7ccf55';x.fillRect(0,H-14,W,14);
+  for(let i=0;i<5;i++){x.font='34px serif';x.fillText('🐔',30+i*100+(i%2)*10,52)}
+  eggs.forEach(egg);
+  if(sp.complete&&sp.naturalWidth)x.drawImage(sp,px-P.w/2,H-P.h-8,P.w,P.h);
+  else{x.fillStyle='#f5c518';x.fillRect(px-P.w/2,H-P.h-8,P.w,P.h)}
+  x.fillStyle='#8b5a2b';x.fillRect(px-P.w/2-4,H-26,P.w+8,8);
+  for(const p of parts){x.globalAlpha=p.l/30;x.fillStyle=p.col;x.fillRect(p.x,p.y,4,4)}x.globalAlpha=1;
+  x.fillStyle='#7a4b00';x.font='bold 22px sans-serif';x.textAlign='left';x.fillText('Punkty: '+score,12,92);
+  x.fillText('❤'.repeat(Math.max(lives,0)),12,120);
+  x.textAlign='right';x.fillText('Rekord: '+best,W-12,92);
+  if(combo>=5){x.fillStyle='#d9480f';x.fillText('Combo ×'+(1+Math.floor(combo/5))+' ('+combo+')',W-12,120)}
+  x.textAlign='center';
+  if(st!='play'){x.fillStyle='rgba(255,244,214,.88)';x.fillRect(40,200,W-80,220);x.fillStyle='#7a4b00';
+    x.font='bold 32px sans-serif';x.fillText(st=='menu'?'Łap jajka!':'Koniec gry',W/2,255);
+    x.font='20px sans-serif';
+    if(st=='over'){x.fillText('Wynik: '+score+(score>=best&&score>0?'  🏆 nowy rekord!':''),W/2,295)}
+    else x.fillText('Łap jajka koszykiem kurczaka',W/2,295);
+    x.fillText('Kliknij lub spacja, aby '+(st=='menu'?'zacząć':'zagrać jeszcze raz'),W/2,350)}
+}
+(function loop(){upd();draw();requestAnimationFrame(loop)})();
+</script></body></html>

@@ -1,0 +1,66 @@
+<!DOCTYPE html>
+<html lang="pl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Kurczak biegnie – Chicken Studio</title>
+<style>
+body{margin:0;background:#fff4d6;font-family:Nunito,system-ui,sans-serif;display:flex;flex-direction:column;align-items:center;min-height:100vh}
+h1{margin:10px 0 4px;color:#7a4b00;font-size:22px}
+canvas{max-width:96vw;border:4px solid #7a4b00;border-radius:12px;touch-action:none;background:#bfe6ff}
+p{margin:6px;color:#7a4b00;font-size:14px}
+</style></head><body>
+<h1>🏃 Kurczak biegnie</h1>
+<canvas id="c" width="720" height="320"></canvas>
+<p>Spacja / ↑ / klik / dotyk = skok (przytrzymaj, by skoczyć wyżej) · Ziarno +10 · Dystans = punkty · Uciekaj przed lisami i płotami</p>
+<script>
+const cv=document.getElementById('c'),x=cv.getContext('2d'),W=720,H=320,G=H-50;
+const sp=new Image();sp.src='img/sprites/kurczak-f5c518.png';
+let st='menu',best=+localStorage.getItem('kurczakBiegnieBest')||0;
+let y,vy,hold,obs,grain,t,dist,score,spd,spawn,clouds=[...Array(5)].map((_,i)=>({x:i*160,y:30+Math.random()*60}));
+function reset(){y=G;vy=0;hold=0;obs=[];grain=[];t=0;dist=0;score=0;spd=5;spawn=60;st='play'}
+reset();st='menu';
+function jump(){if(st!='play'){reset();return}if(y>=G){vy=-11;hold=1}}
+addEventListener('keydown',e=>{if(['ArrowUp',' ','Enter'].includes(e.key)){e.preventDefault();if(!e.repeat)jump()}});
+addEventListener('keyup',e=>{if(e.key==' '||e.key=='ArrowUp')hold=0});
+cv.addEventListener('pointerdown',jump);addEventListener('pointerup',()=>hold=0);
+function add(){
+  const r=Math.random();
+  if(r<.5)obs.push({k:'fence',x:W+20,w:26,h:38});
+  else if(r<.85)obs.push({k:'fox',x:W+20,w:44,h:36});
+  else obs.push({k:'crow',x:W+20,w:40,h:26,y:G-60});
+  if(Math.random()<.7){const gy=G-30-Math.random()*70;for(let i=0;i<3;i++)grain.push({x:W+120+i*34,y:gy-(i==1?12:0)})}
+}
+function upd(){
+  if(st!='play')return;t++;spd=5+t/700;dist+=spd/10;
+  if(hold&&vy<0)vy-=.28;vy+=.65;y+=vy;if(y>G){y=G;vy=0}
+  if(--spawn<=0){add();spawn=Math.max(38,85-t/40)+Math.random()*30}
+  const bx=90,bw=36,bh=40,by=y-bh;
+  for(const o of obs){o.x-=spd;const oy=o.y!=null?o.y-o.h:G-o.h;
+    if(bx+bw-6>o.x&&bx+6<o.x+o.w&&by+bh-4>oy&&by+4<oy+o.h){end()}}
+  for(const g of grain){g.x-=spd;if(!g.d&&Math.abs(g.x-(bx+bw/2))<22&&Math.abs(g.y-(by+bh/2))<30){g.d=1;score+=10}}
+  obs=obs.filter(o=>o.x>-60);grain=grain.filter(g=>g.x>-20&&!g.d);
+  for(const c of clouds){c.x-=spd*.2;if(c.x<-60)c.x=W+60}
+}
+function end(){st='over';const tot=Math.floor(dist)+score;if(tot>best){best=tot;localStorage.setItem('kurczakBiegnieBest',best)}}
+function draw(){
+  x.fillStyle='#bfe6ff';x.fillRect(0,0,W,H);
+  x.fillStyle='#fff';for(const c of clouds){x.beginPath();x.ellipse(c.x,c.y,40,14,0,0,7);x.ellipse(c.x+22,c.y-8,24,12,0,0,7);x.fill()}
+  x.fillStyle='#7ccf55';x.fillRect(0,G,W,H-G);x.fillStyle='#5aa83a';x.fillRect(0,G,W,6);
+  x.fillStyle='#d6a95a';for(let i=0;i<14;i++)x.fillRect(((i*60-t*spd)%W+W)%W,G+22,26,4);
+  for(const g of grain){x.fillStyle='#f2b705';x.strokeStyle='#7a4b00';x.lineWidth=1.5;x.beginPath();x.ellipse(g.x,g.y,6,9,.5,0,7);x.fill();x.stroke()}
+  for(const o of obs){
+    if(o.k=='fence'){x.fillStyle='#a8743a';x.strokeStyle='#5c3a14';x.lineWidth=2;for(let i=0;i<3;i++){x.fillRect(o.x+i*9,G-o.h,7,o.h);x.strokeRect(o.x+i*9,G-o.h,7,o.h)}x.fillRect(o.x-2,G-26,o.w+4,5)}
+    else{x.font=(o.k=='fox'?'44':'34')+'px serif';x.textAlign='left';x.save();x.translate(o.x+o.w,(o.y!=null?o.y:G)-2);x.scale(-1,1);x.fillText(o.k=='fox'?'🦊':'🐦‍⬛',0,0);x.restore()}}
+  const bx=90,bh=44;x.save();x.translate(bx+40,y-bh);x.scale(-1,1);
+  const bob=y>=G?Math.sin(t*.4)*2:0;
+  if(sp.complete&&sp.naturalWidth)x.drawImage(sp,0,bob,44,bh);else{x.fillStyle='#f5c518';x.fillRect(0,bob,44,bh)}x.restore();
+  x.fillStyle='#7a4b00';x.font='bold 20px sans-serif';x.textAlign='left';x.fillText('Punkty: '+(Math.floor(dist)+score),12,28);
+  x.textAlign='right';x.fillText('Rekord: '+best,W-12,28);
+  x.textAlign='center';
+  if(st!='play'){x.fillStyle='rgba(255,244,214,.9)';x.fillRect(140,70,W-280,170);x.fillStyle='#7a4b00';
+    x.font='bold 30px sans-serif';x.fillText(st=='menu'?'Kurczak biegnie!':'Koniec biegu',W/2,115);
+    x.font='18px sans-serif';
+    if(st=='over')x.fillText('Wynik: '+(Math.floor(dist)+score)+' (dystans '+Math.floor(dist)+' + ziarno '+score+')'+((Math.floor(dist)+score)>=best?'  🏆':''),W/2,155);
+    else x.fillText('Skacz nad przeszkodami, zbieraj ziarno',W/2,155);
+    x.fillText('Spacja lub klik, aby '+(st=='menu'?'zacząć':'biec ponownie'),W/2,205)}
+}
+(function loop(){upd();draw();requestAnimationFrame(loop)})();
+</script></body></html>
