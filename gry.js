@@ -17,14 +17,14 @@ function mk(box){const c=document.createElement('canvas');c.width=960;c.height=5
   c.style.cssText='width:100%;max-width:960px;aspect-ratio:16/9;height:auto;border:3px solid '+OUT+';border-radius:16px;background:#fff;display:block;touch-action:none;user-select:none;-webkit-user-select:none;outline:none;margin:0 auto';
   box.append(c);return c}
 function pt(c,e){const r=c.getBoundingClientRect();return{x:(e.clientX-r.left)*960/r.width,y:(e.clientY-r.top)*540/r.height}}
-function keys(){const k={},d=e=>{if(e.target.closest&&e.target.closest('input,textarea,select'))return;k[e.code]=1;if(/^Arrow|^Space$|^Enter$|^Key[WASDF]$/.test(e.code))e.preventDefault()},u=e=>{k[e.code]=0};
+function keys(){const k={_h:{}},d=e=>{if(e.target.closest&&e.target.closest('input,textarea,select'))return;k[e.code]=1;if(!e.repeat)k._h[e.code]=1;if(/^Arrow|^Space$|^Enter$|^Key[WASDF]$/.test(e.code))e.preventDefault()},u=e=>{k[e.code]=0};
   addEventListener('keydown',d);addEventListener('keyup',u);k.off=()=>{removeEventListener('keydown',d);removeEventListener('keyup',u)};return k}
-function run(c,k,f){let t0=performance.now();(function L(t){if(!c.isConnected){k.off();return}const dt=Math.min(.05,Math.max(0,(t-t0)/1000));t0=t;f(dt);requestAnimationFrame(L)})(t0)}
+function run(c,k,f){let t0=performance.now();(function L(t){if(!c.isConnected){k.off();return}const dt=Math.min(.05,Math.max(0,(t-t0)/1000));t0=t;f(dt);if(k._h)k._h={};requestAnimationFrame(L)})(t0)}
 function txt(g,s,x,y,sz,col,al){g.font='900 '+(sz||28)+'px '+FONT;g.textAlign=al||'center';g.textBaseline='middle';g.fillStyle=col||OUT;g.fillText(s,x,y)}
 function rr(g,x,y,w,h,r){g.beginPath();if(g.roundRect)g.roundRect(x,y,w,h,r);else g.rect(x,y,w,h)}
 function panel(g,t,ls,f){const h=150+ls.length*38,y=270-h/2;g.fillStyle='rgba(255,255,255,.94)';rr(g,150,y,660,h,24);g.fill();g.lineWidth=4;g.strokeStyle=OUT;g.stroke();
   txt(g,t,480,y+46,40);ls.forEach((s,i)=>txt(g,s,480,y+98+i*38,21,'#3a2c20'));if(f)txt(g,f,480,y+h-32,20,'#7b5cf0')}
-function edge(k,p,code){const v=!!k[code],r=v&&!p[code];p[code]=v;return r}
+function edge(k,p,code){const h=k._h&&k._h[code];if(h)k._h[code]=0;const v=!!k[code],r=(v||h)&&(!p[code]||h);p[code]=v;return!!r}
 
 /* lis (glowa z przodu) */
 function fox(g,x,y,s,dizzy,col){g.save();g.translate(x,y);g.scale(s,s);g.lineWidth=3/s>3?3:3;g.strokeStyle=OUT;g.lineJoin='round';g.fillStyle=col||'#E8741C';
@@ -236,7 +236,10 @@ const SKINS=[['#F5C518','Żółty'],['#6BBF59','Zielony'],['#4FA3E0','Niebieski'
 function liga(box){
   const c=mk(box),g=c.getContext('2d'),k=keys(),p={},C=32,R=18,TS=30,TEAM=['#3b82f6','#ef4444'],TN=['Niebiescy','Czerwoni'];
   let own=ST.get('ligaSkins',['#F5C518']),skin=ST.get('ligaSkin','#F5C518'),stats=ST.get('ligaStats',{w:0,l:0,d:0,z:0});if(!own.includes(skin))skin=own[0];
-  let st='menu',Gd=[],TI=[],TRK=[],ents=[],bombs=[],booms=[],fx=[],time=0,clock=0,spd=1,res=null,newSkin=null,touch=false,pads={},T=0,cd=0,bg=null,me=null;
+  let st='menu',Gd=[],TI=[],TRK=[],ents=[],bombs=[],booms=[],fx=[],time=0,clock=0,spd=1,res=null,newSkin=null,touch=false,pads={},T=0,cd=0,bg=null,me=null,foe='#E5534B';
+  const hexRgb=h=>[1,3,5].map(i=>parseInt(h.slice(i,i+2),16)),cdist=(a,b)=>{const x=hexRgb(a),y=hexRgb(b);return Math.hypot(x[0]-y[0],x[1]-y[1],x[2]-y[2])};
+  /* rywale zawsze w innym, wyraznie roznym kolorze niz druzyna gracza */
+  function pickFoe(){const L=SKINS.map(q=>q[0]).filter(q=>q!=skin),far=L.filter(q=>cdist(q,skin)>=150);const P=far.length?far:L;return P[Math.random()*P.length|0]}
   const key=(r,c)=>r*C+c,cellOf=e=>[Math.floor(e.y),Math.floor(e.x)];
   const solid=(r,c)=>r<0||c<0||r>=R||c>=C||Gd[r][c]==1;
   /* --- mapa --- */
@@ -270,8 +273,8 @@ function liga(box){
   const permSafe=i=>{const n=TRK[0].cells.length;return i<2||i>n-3||Math.abs(i-TRK[0].nest)<=1||i%5==0};
   const tst=(i,t)=>{if(permSafe(i))return 0;const ph=((t*.85+i*.31)%3.4+3.4)%3.4;return ph<2.2?0:ph<2.8?1:2};
   /* --- mecz --- */
-  function mkE(team,r,c,isP){return{team,x:c+.5,y:r+.5,dir:[team?-1:1,0],bomb:1,sleep:0,isP,path:[],plan:Math.random()*.4,mode:'',fall:0,stuck:0,lx:0,ly:0,col:isP?skin:(team?'#E5534B':'#F5C518'),wob:Math.random()*6,walk:0}}
-  function newMatch(){build();ents=[];[4,6,8,10,12].forEach((r,i)=>{ents.push(mkE(0,r,3,i==2));ents.push(mkE(1,r,28,false))});me=ents.find(e=>e.isP);
+  function mkE(team,r,c,isP){return{team,x:c+.5,y:r+.5,dir:[team?-1:1,0],bomb:1,sleep:0,isP,path:[],plan:Math.random()*.4,mode:'',fall:0,stuck:0,lx:0,ly:0,col:team?foe:skin,wob:Math.random()*6,walk:0}}
+  function newMatch(){foe=pickFoe();SKINS.forEach(q=>cimg(q[0]));build();ents=[];[4,6,8,10,12].forEach((r,i)=>{ents.push(mkE(0,r,3,i==2));ents.push(mkE(1,r,28,false))});me=ents.find(e=>e.isP);
     bombs=[];booms=[];fx=[];time=180;clock=0;spd=1;res=null;newSkin=null;st='count';cd=3}
   function onTrack(e){const[r,c]=cellOf(e);return Gd[r]&&Gd[r][c]==2}
   function move(e,dx,dy,dist){if(dist<=0||(!dx&&!dy))return;e.walk+=dist*6;
@@ -317,7 +320,7 @@ function liga(box){
     if(!dx&&!dy&&touch){const d=padDir();if(d){dx=d[0];dy=d[1]}}
     if(dx&&dy){if(e.dir[0])dx=0;else dy=0}
     if(dx)move(e,dx,0,sp*dt);else if(dy)move(e,0,dy,sp*dt);
-    if(edge(k,p,'Space'))throwB(e);
+    if(edge(k,p,'Space')){if(e.bomb&&onTrack(e))fx.push({x:e.x,y:e.y-1,s:'Na obręczy nie rzucisz – wyjdź przez bramę',t:0});else if(!e.bomb)fx.push({x:e.x,y:e.y-1,s:'Nie masz bomby – weź nową z gniazda',t:0});else throwB(e)}
     const[r,c]=cellOf(e),ti=TI[r]&&TI[r][c];if(ti&&ti.t==e.team&&!e.bomb&&Math.abs(ti.i-TRK[ti.t].nest)<=1){e.bomb=1;fx.push({x:e.x,y:e.y-1,s:'Masz bombę! 💣',t:0})}}
   function step(dt){clock+=dt;time-=dt;
     ents.forEach(e=>{if(e.sleep)return;
@@ -381,12 +384,12 @@ function liga(box){
   function drawMenu(){g.fillStyle='#f4e8c8';g.fillRect(0,0,960,540);g.globalAlpha=.25;for(let r=0;r<R;r++)for(let c=0;c<C;c++)if((r+c)%7==0){g.fillStyle='#94693e';g.fillRect(c*TS,r*TS,TS,TS)}g.globalAlpha=1;
     g.fillStyle='rgba(255,255,255,.94)';rr(g,120,24,720,492,26);g.fill();g.lineWidth=4;g.strokeStyle=OUT;g.stroke();
     txt(g,'Kurza Liga',480,70,46);txt(g,'Labirynt 5 na 5 · bomby usypiające',480,110,20,'#5b4a3a');
-    txt(g,'◀',335,245,40,'#7b5cf0');txt(g,'▶',625,245,40,'#7b5cf0');chk(g,480,236,110,skin,false);
-    const nm=(SKINS.find(s=>s[0]==skin)||['','Kurczak'])[1];txt(g,'Skórka: '+nm+'  ('+own.length+'/'+SKINS.length+')',480,318,20);
+    txt(g,'◀',335,245,40,'#7b5cf0');txt(g,'▶',625,245,40,'#7b5cf0');chk(g,420,250,70,skin,false);chk(g,540,250,70,skin,true);chk(g,480,232,96,skin,false);
+    const nm=(SKINS.find(s=>s[0]==skin)||['','Kurczak'])[1];txt(g,'Skórka drużyny: '+nm+'  ('+own.length+'/'+SKINS.length+')',480,318,20);
     txt(g,'Masz 1 bombę. Po rzucie wróć przez swoją bramę na obręcz labiryntu,',480,348,15,'#3a2c20');
     txt(g,'przebiegnij po znikających kafelkach do gniazda i weź nową. Każdy mecz = nowa skórka!',480,368,15,'#3a2c20');
     g.fillStyle='#7b5cf0';rr(g,370,384,220,62,16);g.fill();g.stroke();txt(g,'GRAJ',480,416,32,'#fff');
-    txt(g,'Sterowanie: strzałki/WASD + SPACJA (na telefonie przyciski na ekranie) · ◀ ▶ zmienia skórkę',480,470,14,'#5b4a3a');
+    txt(g,'Sterowanie: strzałki/WASD + SPACJA (na telefonie przyciski na ekranie) · ◀ ▶ zmienia skórkę drużyny',480,470,14,'#5b4a3a');
     txt(g,'Wygrane: '+stats.w+' · Przegrane: '+stats.l+' · Remisy: '+stats.d+' · Uśpieni przez ciebie: '+stats.z,480,496,15,'#5b4a3a')}
   c._dbg=()=>({ents,bombs,booms,time,st,Gd,TRK,clock,me});
   run(c,k,dt=>{T+=dt;
@@ -726,13 +729,86 @@ function kurnik(box){
     if(st=='menu')drawMenu();else draw(dt)});
 }
 
+/* =========================================================
+   7. CHICKEN FOOTBALL (im dluzej biegniesz prosto, tym mocniej kopiesz)
+   ========================================================= */
+function football(box){
+  const c=mk(box),g=c.getContext('2d'),k=keys(),p={},FX=40,FY=56,FW=880,FH=460,MY=FY+FH/2,GT=MY-70,GB=MY+70,PR=17,BR=11,COL=['#F5C518','#E5534B'];
+  let st='start',T=0,time=90,sc=[0,0],P=[],ball,tp=null,fx=[],wins=ST.get('footballW',0),wait=0,dead=0;
+  const mkP=(team,x,me,gk)=>({team,x,y:MY,hx:x,vx:0,vy:0,dx:team?-1:1,dy:0,run:0,me,gk,cd:0});
+  function kickoff(){P=[mkP(0,330,1),mkP(0,FX+40,0,1),mkP(1,630,0),mkP(1,FX+FW-40,0,1)];ball={x:480,y:MY,vx:0,vy:0,rot:0};wait=1}
+  function reset(){sc=[0,0];time=90;fx=[];kickoff();st='play'}
+  const charge=q=>Math.min(1,q.run/1.8);
+  function steer(q,ux,uy,dt,mx){const l=Math.hypot(ux,uy);
+    if(l<.1){q.run=Math.max(0,q.run-dt*4);q.vx*=.8;q.vy*=.8;return}
+    ux/=l;uy/=l;if(ux*q.dx+uy*q.dy>.8)q.run+=dt;else q.run=0;q.dx=ux;q.dy=uy;
+    const s=(170+170*charge(q))*(mx||1);q.vx=ux*s;q.vy=uy*s}
+  function bot(q,dt){const tgx=q.team?FX:FX+FW,own=q.team?FX+FW:FX;let tx,ty;
+    if(q.gk){const near=Math.abs(ball.x-own)<170;if(near){tx=ball.x;ty=ball.y}else{tx=own+(q.team?-40:40);ty=Math.max(GT,Math.min(GB,ball.y))}
+      const dx=tx-q.x,dy=ty-q.y;if(Math.hypot(dx,dy)<6){steer(q,0,0,dt);return}steer(q,dx,dy,dt,.85);return}
+    /* napastnik: zajdz pilke od tylu i rozpedz sie w strone bramki */
+    const gx=tgx-ball.x,gy=MY-ball.y,gl=Math.hypot(gx,gy)||1,bx=ball.x-gx/gl*34,by=ball.y-gy/gl*34;
+    const behind=((q.x-ball.x)*gx+(q.y-ball.y)*gy)<0;
+    if(behind&&Math.hypot(q.x-bx,q.y-by)<60){tx=ball.x+gx/gl*40;ty=ball.y+gy/gl*40}else{tx=bx;ty=by+(behind?0:(q.y<ball.y?-40:40))}
+    steer(q,tx-q.x,ty-q.y,dt,.92)}
+  c.addEventListener('pointerdown',e=>{e.preventDefault();c.focus();if(st!='play'){if(st=='start'||dead>.8)reset();return}tp=pt(c,e);c.setPointerCapture(e.pointerId)});
+  c.addEventListener('pointermove',e=>{if(tp)tp=pt(c,e)});c.addEventListener('pointerup',()=>tp=null);c.addEventListener('pointercancel',()=>tp=null);
+  function goal(team){sc[team]++;fx.push({s:team?'Gol dla botów…':'GOOOL! ⚽',t:0,big:1});wait=1.6;st='goal'}
+  function step(dt){time-=dt;
+    for(const q of P){q.cd-=dt;
+      if(q.me){let ux=(k.ArrowRight||k.KeyD?1:0)-(k.ArrowLeft||k.KeyA?1:0),uy=(k.ArrowDown||k.KeyS?1:0)-(k.ArrowUp||k.KeyW?1:0);
+        if(!ux&&!uy&&tp){const dx=tp.x-q.x,dy=tp.y-q.y;if(Math.hypot(dx,dy)>22){ux=dx;uy=dy}}steer(q,ux,uy,dt)}else bot(q,dt);
+      q.x=Math.max(FX+PR,Math.min(FX+FW-PR,q.x+q.vx*dt));q.y=Math.max(FY+PR,Math.min(FY+FH-PR,q.y+q.vy*dt))}
+    for(let i=0;i<P.length;i++)for(let j=i+1;j<P.length;j++){const a=P[i],b=P[j],dx=b.x-a.x,dy=b.y-a.y,d=Math.hypot(dx,dy);if(d>0&&d<PR*2){const m=(PR*2-d)/2;a.x-=dx/d*m;a.y-=dy/d*m;b.x+=dx/d*m;b.y+=dy/d*m}}
+    for(const q of P){const dx=ball.x-q.x,dy=ball.y-q.y,d=Math.hypot(dx,dy);if(d<PR+BR&&q.cd<=0){const ch=charge(q),pw=230+720*ch;
+      let kx=q.dx*.65+dx/d*.35,ky=q.dy*.65+dy/d*.35;const l=Math.hypot(kx,ky)||1;ball.vx=kx/l*pw;ball.vy=ky/l*pw;ball.x=q.x+dx/d*(PR+BR+1);ball.y=q.y+dy/d*(PR+BR+1);
+      q.cd=.22;if(ch>.75)fx.push({s:'BUM!',x:ball.x,y:ball.y-24,t:0});q.run*=.25}}
+    const f=Math.exp(-1.05*dt);ball.vx*=f;ball.vy*=f;ball.x+=ball.vx*dt;ball.y+=ball.vy*dt;ball.rot+=Math.hypot(ball.vx,ball.vy)*dt/BR;
+    if(ball.y<FY+BR){ball.y=FY+BR;ball.vy=Math.abs(ball.vy)*.8}if(ball.y>FY+FH-BR){ball.y=FY+FH-BR;ball.vy=-Math.abs(ball.vy)*.8}
+    const inG=ball.y>GT+BR*.4&&ball.y<GB-BR*.4;
+    if(ball.x<FX+BR){if(inG){if(ball.x<FX-14)goal(1)}else{ball.x=FX+BR;ball.vx=Math.abs(ball.vx)*.8}}
+    if(ball.x>FX+FW-BR){if(inG){if(ball.x>FX+FW+14)goal(0)}else{ball.x=FX+FW-BR;ball.vx=-Math.abs(ball.vx)*.8}}
+    if(time<=0){time=0;st='end';dead=0;if(sc[0]>sc[1]){wins++;ST.set('footballW',wins)}}}
+  kickoff();
+  c._dbg=()=>({P,ball,step,get st(){return st},sc,set:o=>{if(o.time!=null)time=o.time}});
+  run(c,k,dt=>{T+=dt;dead+=dt;
+    if(st!='play'&&st!='goal'&&(edge(k,p,'Space')|edge(k,p,'Enter'))&&(st=='start'||dead>.8))reset();
+    if(st=='play'){if(wait>0)wait-=dt;else step(dt)}
+    if(st=='goal'){wait-=dt;if(wait<=0){st='play';kickoff()}}
+    /* boisko */
+    for(let i=0;i<11;i++){g.fillStyle=i%2?'#4caf50':'#55b85a';g.fillRect(i*960/11,0,960/11+1,540)}
+    g.strokeStyle='rgba(255,255,255,.9)';g.lineWidth=4;g.strokeRect(FX,FY,FW,FH);g.beginPath();g.moveTo(480,FY);g.lineTo(480,FY+FH);g.stroke();
+    g.beginPath();g.arc(480,MY,62,0,7);g.stroke();g.strokeRect(FX,MY-120,110,240);g.strokeRect(FX+FW-110,MY-120,110,240);
+    for(const s of[-1,1]){const x=s<0?FX:FX+FW;g.fillStyle='rgba(255,255,255,.35)';g.fillRect(s<0?x-30:x,GT,30,GB-GT);g.strokeStyle='#fff';g.lineWidth=5;g.strokeRect(s<0?x-30:x,GT,30,GB-GT);
+      g.lineWidth=1;g.strokeStyle='rgba(255,255,255,.7)';for(let y=GT;y<GB;y+=10){g.beginPath();g.moveTo(s<0?x-30:x,y);g.lineTo(s<0?x:x+30,y);g.stroke()}}
+    /* zawodnicy */
+    for(const q of[...P].sort((a,b)=>a.y-b.y)){const ch=charge(q);g.fillStyle='rgba(0,0,0,.18)';g.beginPath();g.ellipse(q.x,q.y+14,16,6,0,0,7);g.fill();
+      if(ch>.4&&(q.vx||q.vy)){g.strokeStyle='rgba(255,255,255,'+(ch*.7)+')';g.lineWidth=3;for(const o of[-8,0,8]){g.beginPath();g.moveTo(q.x-q.dx*22-q.dy*o,q.y-q.dy*22+q.dx*o);g.lineTo(q.x-q.dx*(22+30*ch)-q.dy*o,q.y-q.dy*(22+30*ch)+q.dx*o);g.stroke()}}
+      if(q.me){g.strokeStyle='#7b5cf0';g.lineWidth=3;g.beginPath();g.ellipse(q.x,q.y+14,20,8,0,0,7);g.stroke()}
+      chk(g,q.x,q.y-4,q.gk?36:40,COL[q.team],q.dx>0,Math.sin(T*16)*.06*(Math.hypot(q.vx,q.vy)>30));
+      if(q.gk)txt(g,'🧤',q.x,q.y-30,13);
+      if(ch>.05){g.fillStyle='rgba(0,0,0,.35)';g.fillRect(q.x-20,q.y+22,40,6);g.fillStyle=ch>=1?'#ff3b30':ch>.6?'#ff9f1c':'#8bd450';g.fillRect(q.x-20,q.y+22,40*ch,6);if(ch>=1&&q.me)txt(g,'MAX!',q.x,q.y+36,12,'#fff')}}
+    /* pilka */
+    g.save();g.translate(ball.x,ball.y);g.fillStyle='rgba(0,0,0,.2)';g.beginPath();g.ellipse(2,BR-2,BR,4,0,0,7);g.fill();g.rotate(ball.rot);g.fillStyle='#fff';g.strokeStyle=OUT;g.lineWidth=2;g.beginPath();g.arc(0,0,BR,0,7);g.fill();g.stroke();
+    g.fillStyle=OUT;for(let i=0;i<5;i++){const a=i*1.257;g.beginPath();g.arc(Math.cos(a)*7,Math.sin(a)*7,2.4,0,7);g.fill()}g.beginPath();g.arc(0,0,3,0,7);g.fill();g.restore();
+    /* HUD */
+    g.fillStyle='rgba(255,255,255,.88)';rr(g,330,6,300,40,14);g.fill();g.lineWidth=2.5;g.strokeStyle=OUT;g.stroke();
+    txt(g,'Ty '+sc[0]+' : '+sc[1]+' Boty',430,27,22);const tt=Math.ceil(time);txt(g,Math.floor(tt/60)+':'+String(tt%60).padStart(2,'0'),585,27,20,'#7b5cf0');
+    txt(g,'Wygrane: '+wins,FX,28,16,'#fff','left');
+    fx.forEach(f=>{f.t+=dt;g.globalAlpha=Math.max(0,1-f.t/1.4);if(f.big)txt(g,f.s,480,240-f.t*20,54,'#fff');else txt(g,f.s,f.x,f.y-f.t*30,20,'#fff');g.globalAlpha=1});fx=fx.filter(f=>f.t<1.4);
+    if(st=='play'&&wait>0)txt(g,'Start!',480,200,40,'#fff');
+    if(st=='start')panel(g,'Chicken Football ⚽',['Biegnij kurczakiem w jedną stronę, żeby się rozpędzić.','Im dłużej biegniesz prosto, tym mocniej kopiesz!','Skręt albo zatrzymanie kasuje rozpęd (pasek pod kurczakiem).','Strzałki/WASD albo przytrzymaj palec, gdzie biec.'],'Kliknij albo naciśnij spację, żeby zacząć');
+    if(st=='end')panel(g,sc[0]>sc[1]?'Wygrana! 🏆':sc[0]<sc[1]?'Przegrana':'Remis',['Wynik: Ty '+sc[0]+' : '+sc[1]+' Boty','Wygrane mecze: '+wins],'Kliknij, żeby zagrać jeszcze raz')});
+}
+
 /* ---------- lista gier dla strony ---------- */
 window.GRY=[
   {id:'lis',name:'Walnij lisa',built:1,run:walnij,pics:['img/gra-lis.jpg'],desc:'Lisy wyskakują z dziur w kurniku, a Ty je klepiesz! Masz 60 sekund. Seria trafień daje bonus, ale uważaj: za uderzenie kurczaka tracisz punkty.\n\nSterowanie: klik albo dotyk, a na klawiaturze Q W E · A S D · Z X C (każda litera to jedna dziura).'},
   {id:'proca',name:'Kurczak strzelec',built:1,run:proca,pics:['img/gra-proca.jpg'],desc:'Strzelaj jajkami z procy do wron na płocie! Z każdym poziomem wron jest więcej, a niektóre latają. Zostałe jajka dają bonus.\n\nSterowanie: przeciągnij do tyłu i puść (myszką albo palcem). Na klawiaturze strzałki celują, a spacja strzela.'},
   {id:'ucieczka',name:'Ucieczka przed lisem',built:1,run:ucieczka,pics:['img/gra-ucieczka.jpg'],desc:'Biegasz po podwórku, zbierasz ziarno i uciekasz przed lisami. Co 8 ziaren przychodzi nowy lis! Złota kukurydza na chwilę straszy lisy, a wtedy możesz je przegonić.\n\nSterowanie: strzałki albo WASD, a na telefonie przytrzymaj palec tam, gdzie kurczak ma biec.'},
-  {id:'liga',name:'Kurza Liga',built:1,run:liga,pics:['img/gra-liga.jpg'],desc:'Sport kurczaków! Labirynt i dwie drużyny 5 na 5: Ty i 4 boty przeciwko 5 botom. Rzucasz bombami usypiającymi. Masz tylko 1 bombę: po rzucie musisz się wycofać przez swoją bramę na obręcz labiryntu i przebiec po znikających kafelkach do gniazda po nową.\n\nJak zaśniesz, oglądasz mecz, aż boty się rozstrzygną (można przyspieszyć). Za każdy mecz dostajesz nową skórkę kurczaka.\n\nSterowanie: strzałki/WASD i spacja, a na telefonie przyciski na ekranie.'},
+  {id:'liga',name:'Kurza Liga',built:1,run:liga,pics:['img/gra-liga.jpg'],desc:'Sport kurczaków! Labirynt i dwie drużyny 5 na 5: Ty i 4 boty przeciwko 5 botom. Rzucasz bombami usypiającymi. Masz tylko 1 bombę: po rzucie musisz się wycofać przez swoją bramę na obręcz labiryntu i przebiec po znikających kafelkach do gniazda po nową.\n\nJak zaśniesz, oglądasz mecz, aż boty się rozstrzygną (można przyspieszyć). Wybierasz skórkę dla całej swojej drużyny, a rywale zawsze dostają inny kolor. Za każdy mecz dostajesz nową skórkę.\n\nSterowanie: strzałki/WASD i spacja, a na telefonie przyciski na ekranie.'},
   {id:'waz',name:'Ziarenko po ziarenku',built:1,run:waz,pics:['img/gra-waz.jpg'],desc:'Zbierasz ziarno, a za Tobą maszerują kolejne kurczaczki! Im dłuższy ogonek, tym trudniej. Nie możesz wpaść na płot ani na własny ogonek. Złote ziarno daje +3 i dwa kurczaczki naraz, a z każdym ziarnem marsz jest trochę szybszy.\n\nSterowanie: strzałki albo WASD, a na telefonie przesuń palcem w stronę, w którą ma skręcić kurczak.'},
-  {id:'kurnik',name:'Obrona kurnika',built:1,run:kurnik,pics:['img/gra-kurnik.jpg'],desc:'Lisy idą ścieżką prosto do kurnika po jajka! Wybierz jedną z 3 map (Łąka, Las, Strumyk). Stawiasz zwykłe kury, a potem w menu ulepszeń wybierasz, w co je zmienić:\n\n• Kura ★★★ – coraz mocniejsze jajka\n• Kura lodowa – spowalnia lisy\n• Kura snajperka – strzela daleko i przebija zbroję\n• Kura bombowa – wybuchowe jajka\n• Kogut – przyspiesza kury obok\n• Złota kura – daje ziarno po każdej fali\n\nDo tego stawiasz płoty (ulepszane w kamienny mur), które lisy muszą przegryźć, i strachy na wróble, które spowalniają lisy i straszą wrony.\n\nUważaj na szybkie lisy, lisy w zbroi, wrony, mamy lisów i wielkiego lisa co 5 fal. W razie kłopotów użyj deszczu jajek!\n\nSterowanie: myszka albo dotyk. Kliknij postawioną kurę, żeby otworzyć menu ulepszeń, sprzedać ją albo zmienić cel. Klawisze: 1–3 wybór (w menu ulepszeń 1–6), spacja = start fali, F = szybkość, R = deszcz jajek, U = ulepsz, X = sprzedaj.'}
+  {id:'kurnik',name:'Obrona kurnika',built:1,run:kurnik,pics:['img/gra-kurnik.jpg'],desc:'Lisy idą ścieżką prosto do kurnika po jajka! Wybierz jedną z 3 map (Łąka, Las, Strumyk). Stawiasz zwykłe kury, a potem w menu ulepszeń wybierasz, w co je zmienić:\n\n• Kura ★★★ – coraz mocniejsze jajka\n• Kura lodowa – spowalnia lisy\n• Kura snajperka – strzela daleko i przebija zbroję\n• Kura bombowa – wybuchowe jajka\n• Kogut – przyspiesza kury obok\n• Złota kura – daje ziarno po każdej fali\n\nDo tego stawiasz płoty (ulepszane w kamienny mur), które lisy muszą przegryźć, i strachy na wróble, które spowalniają lisy i straszą wrony.\n\nUważaj na szybkie lisy, lisy w zbroi, wrony, mamy lisów i wielkiego lisa co 5 fal. W razie kłopotów użyj deszczu jajek!\n\nSterowanie: myszka albo dotyk. Kliknij postawioną kurę, żeby otworzyć menu ulepszeń, sprzedać ją albo zmienić cel. Klawisze: 1–3 wybór (w menu ulepszeń 1–6), spacja = start fali, F = szybkość, R = deszcz jajek, U = ulepsz, X = sprzedaj.'},
+  {id:'football',name:'Chicken Football',built:1,run:football,pics:['img/gra-football.jpg'],desc:'Piłka nożna kurczaków! Ty i Twój bramkarz kontra dwa boty. Mecz trwa 90 sekund.\n\nNajważniejsze: im dłużej biegniesz w jedną stronę, tym bardziej się rozpędzasz i tym mocniej kopiesz piłkę (pasek pod kurczakiem). Skręt albo zatrzymanie kasuje rozpęd, więc zaplanuj rozbieg!\n\nSterowanie: strzałki albo WASD, a na telefonie przytrzymaj palec tam, gdzie kurczak ma biec.'}
 ];
 })();
