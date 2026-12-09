@@ -517,10 +517,10 @@ function kurnik(box){
       lv:[{r:135,rate:1.4,dmg:2.6,spl:60},{r:150,rate:1.2,dmg:4.5,spl:70},{r:165,rate:1,dmg:7.5,spl:82}]},
     kogut:{n:'Kogut',s:'Kogut',cost:120,aura:1,col:['#d9534f','#c0392b','#8e2a20'],up:[70,110],b:'👑',d:'Pobudza kury obok: rzucają szybciej.',
       lv:[{r:100,buf:.25},{r:115,buf:.4},{r:130,buf:.6}]},
-    zlota:{n:'Złota kura',s:'Złota',cost:80,col:['#ffd84d','#ffc400','#ffae00'],up:[60,100],b:'🥚',d:'Po każdej fali znosi złote jajko = ziarno.',
-      lv:[{gold:25},{gold:45},{gold:75}]},
-    bank:{n:'Bank kur',s:'Bank',cost:90,col:['#9ad46b','#6fbf4a','#3f9c3a'],up:[70,120],b:'💰',d:'Co sekundę produkuje ziarno (w czasie fali). Ulepszaj, żeby zarabiać więcej.',
-      lv:[{inc:2},{inc:4.5},{inc:9}]},
+    zlota:{n:'Złota kura',s:'Złota',cost:100,col:['#ffd84d','#ffc400','#ffae00'],up:[70,120],b:'🥚',d:'Po każdej fali znosi złote jajko = ziarno.',
+      lv:[{gold:14},{gold:24},{gold:38}]},
+    bank:{n:'Bank kur',s:'Bank',cost:130,col:['#9ad46b','#6fbf4a','#3f9c3a'],up:[90,150],b:'💰',d:'Produkuje ziarno tylko w czasie fali. Maks. 3 banki naraz.',
+      lv:[{inc:1},{inc:2},{inc:3.6}]},
     plot:{n:'Płot',s:'Płot',cost:20,path:1,up:[40],d:'Na ścieżkę. Lisy muszą go przegryźć (wrony przelatują).',lv:[{hp:8},{hp:24}]},
     strach:{n:'Strach na wróble',s:'Strach',cost:40,up:[60],d:'Spowalnia lisy, a wrony bardzo straszy.',lv:[{r:100,sl:.5},{r:125,sl:.35}]}};
   const TL=['kura','bank','plot','strach'],EVO=['lod','snajp','bomba','kogut','zlota'],TG=['pierwszy','ostatni','najsilniejszy','najbliższy'];
@@ -530,9 +530,9 @@ function kurnik(box){
   const NEWS={3:'Nowy wróg: szybki lis!',4:'Nowy wróg: lis w zbroi! Snajperka przebija pancerz.',5:'Uwaga, wielki lis!',6:'Nowy wróg: wrony! Przelatują nad płotami.',8:'Nowy wróg: mama lis! Zostawia 3 liski.'};
   /* poziomy trudnosci: b/g = zycie lisow (start, wzrost na fale), c0/c1 = ile lisow, sh = o ile fal pozniej wchodza nowe rodzaje,
      m = ziarno na start, r = nagroda za lisa, bo = premia za fale, a = pancerz, sp = tempo lisow */
-  const DF=[{n:'Łatwy',b:2.1,g:1.08,c0:3,c1:.9,sh:2,m:1.5,r:1.5,bo:1.4,a:30,sp:.92,d:'Lisy wchodzą powoli, jest dużo ziarna, a nowe rodzaje lisów pojawiają się później.',col:'#1f9d55'},
-    {n:'Normalny',b:2.6,g:1.12,c0:4,c1:1.2,sh:0,m:1,r:1.3,bo:1,a:20,sp:1,d:'Zwykła ilość lisów i ziarna.',col:'#d08a00'},
-    {n:'Trudny',b:3.1,g:1.15,c0:4,c1:1.5,sh:0,m:.8,r:1,bo:.75,a:12,sp:1.08,d:'Mniej ziarna, więcej i twardsze lisy. Da się, ale trzeba planować.',col:'#d9534f'}];
+  const DF=[{n:'Łatwy',b:2.2,g:1.075,c0:3,c1:.9,sh:1,m:1.4,r:1.3,bo:1.2,a:28,sp:.95,d:'Lisy wchodzą wolniej, jest więcej ziarna, a nowe rodzaje lisów pojawiają się trochę później.',col:'#1f9d55'},
+    {n:'Normalny',b:2.9,g:1.115,c0:4,c1:1.3,sh:0,m:1,r:1,bo:.85,a:18,sp:1.03,d:'Twardsze i liczniejsze lisy, mało ziarna. Banki już nie wystarczą, trzeba stawiać obronę.',col:'#d08a00'},
+    {n:'Trudny',b:3.5,g:1.15,c0:5,c1:1.6,sh:0,m:.8,r:.85,bo:.65,a:11,sp:1.12,d:'Bardzo twarde i szybkie lisy, prawie bez zapasów. Każde ziarno się liczy.',col:'#d9534f'}];
   let di=1;
   let mi=0,M,PX,PC,END,BLK;
   const kurC=(x,y)=>x>=22&&y>=3&&y<=7;
@@ -555,8 +555,8 @@ function kurnik(box){
     snajp:[UP('dm','Siła','mocniej strzela',[50,80,120,220],(s,n)=>{s.dmg*=1+.35*n}),rt([50,80,120,220]),UP('rg','Zasięg','dalej sięga',[40,60,90,150],(s,n)=>{s.r+=25*n})],
     bomba:[UP('ar','Obszar','większy wybuch',[45,70,100,190],(s,n)=>{s.spl+=9*n}),rt([45,70,100,190]),UP('dm','Siła','mocniejszy wybuch',[45,70,100,190],(s,n)=>{s.dmg*=1+.3*n})],
     kogut:[UP('rg','Zasięg','obejmuje więcej kur',[45,70,100],(s,n)=>{s.r+=14*n}),UP('bf','Moc','kury strzelają szybciej',[60,90,130,220],(s,n)=>{s.buf+=.12*n})],
-    zlota:[UP('go','Złote jajka','więcej ziarna po fali',[40,65,95,170],(s,n)=>{s.gold+=20*n})],
-    bank:[UP('in','Produkcja','więcej ziarna na sekundę',[50,80,120,220],(s,n)=>{s.inc*=1+.45*n})],
+    zlota:[UP('go','Złote jajka','więcej ziarna po fali',[60,90,130,220],(s,n)=>{s.gold+=9*n})],
+    bank:[UP('in','Produkcja','więcej ziarna na sekundę',[70,110,160,260],(s,n)=>{s.inc*=1+.25*n})],
     strach:[UP('rg','Zasięg','dalej sięga',[30,50,80],(s,n)=>{s.r+=18*n}),UP('sl','Moc','mocniej spowalnia',[35,55,85],(s,n)=>{s.sl=Math.max(.15,s.sl*Math.pow(.88,n))})]};
   const SS=t=>{const b=TT[t.t].lv[t.lv-1],u=t.u,L=UPS[t.t];if(!u||!L)return b;const s={...b};for(const o of L){const n=u[o.id];if(n)o.f(s,n)}return s};
   function buyU(t,o){const n=(t.u&&t.u[o.id])||0;if(n>=o.c.length){say(t.cx,t.cy-34,'Maksimum!','#7b5cf0');return}const c=o.c[n];
@@ -576,7 +576,7 @@ function kurnik(box){
       money-=c3;t.spent+=c3;t.t=to;t.lv=1;t.cd=0;t.tg=TT[to].tg||0;say(t.cx,t.cy-34,TT[to].n+'!','#1f6f3a');return}if(t.lv>=T.lv.length){say(t.cx,t.cy-34,'Najwyższy poziom!','#7b5cf0');return}const c2=T.up[t.lv-1];
     if(money<c2){say(t.cx,t.cy-34,'Za mało ziarna ('+c2+')','#d9534f');return}money-=c2;t.spent+=c2;t.lv++;if(t.t=='plot'){t.max=t.hp=SS(t).hp}
     say(t.cx,t.cy-34,t.t=='plot'?'Kamienny mur!':'Poziom '+t.lv+'!','#1f6f3a')}
-  function sell(t){const v=Math.floor(t.spent*.6);money+=v;delete tw[t.x+','+t.y];say(t.cx,t.cy-30,'+'+v,'#1f6f3a');if(sel===t)sel=null}
+  function sell(t){const v=Math.floor(t.spent*.5);money+=v;delete tw[t.x+','+t.y];say(t.cx,t.cy-30,'+'+v,'#1f6f3a');if(sel===t)sel=null}
   /* przyciski */
   const inR=(q,b)=>q.x>=b.x&&q.x<=b.x+b.w&&q.y>=b.y&&q.y<=b.y+b.h;
   const tb=i=>({x:4+i*158,y:YB+4,w:154,h:38});
@@ -587,7 +587,7 @@ function kurnik(box){
     ops.forEach((o,i)=>{o.x=x+8+(i%3)*128;o.y=y+32+(i/3|0)*60;o.w=122;o.h=54});return{x,y,w,h,ops}}
   function popU(){if(!sel||popB())return null;const L=UPS[sel.t];if(!L)return null;const w=L.length*128+16,h=104;let x=Math.max(4,Math.min(956-w,sel.cx-w/2)),y=sel.cy-34-h;if(y<Y0+4)y=sel.cy+30;if(y+h>YB-4)y=YB-4-h;
     return{x,y,w,h,ops:L.map((u,i)=>({...u,x:x+8+i*128,y:y+34,w:122,h:62}))}}
-  function drawU(){const pu=popU();if(!pu)return;g.fillStyle='rgba(255,255,255,.97)';rr(g,pu.x,pu.y,pu.w,pu.h,14);g.fill();g.lineWidth=3;g.strokeStyle=OUT;g.stroke();txt(g,'Ulepszenia: '+TT[sel.t].n,pu.x+pu.w/2,pu.y+17,14);
+  function drawU(){const pu=popU();if(!pu)return;g.fillStyle='#e9f6ff';rr(g,pu.x,pu.y,pu.w,pu.h,14);g.fill();g.lineWidth=4;g.strokeStyle='#0d2236';g.stroke();g.strokeStyle='#3fb0e6';g.lineWidth=2;rr(g,pu.x+3,pu.y+3,pu.w-6,pu.h-6,12);g.stroke();txt(g,'Ulepszenia: '+TT[sel.t].n,pu.x+pu.w/2,pu.y+17,14);
     pu.ops.forEach((o,i)=>{const n=(sel.u&&sel.u[o.id])||0,mx=o.c.length,cost=o.c[n],ok=cost!=null&&money>=cost,on=hv&&inR(hv,o);g.fillStyle=on?'#fff4c2':cost==null?'#e8e4ff':ok?'#e6f7e0':'#f3f0ee';rr(g,o.x,o.y,o.w,o.h,10);g.fill();g.lineWidth=on?3:2;g.strokeStyle=OUT;g.stroke();
       txt(g,(i+1)+'. '+o.n,o.x+o.w/2,o.y+13,14);txt(g,'●'.repeat(n)+'○'.repeat(mx-n),o.x+o.w/2,o.y+30,12,'#7b5cf0');txt(g,cost==null?'MAKS':(n==mx-1?'HIPER ':'')+cost+' ziarna',o.x+o.w/2,o.y+47,12,cost==null?'#7b5cf0':ok?'#1f6f3a':'#d9534f')})}
   const mb=i=>({x:170+i*214,y:178,w:196,h:206}),dbt=i=>({x:196+i*190,y:392,w:178,h:34});
@@ -599,11 +599,12 @@ function kurnik(box){
     if(st=='end'){if(dead>.6)st='menu';return}
     if(q.y<Y0){for(const b of topB())if(inR(q,b)){act(b.id);return}return}
     if(q.y>=YB){TL.forEach((t,i)=>{if(inR(q,tb(i))){tool=t;sel=null;rainMode=0}});return}
-    if(rainMode){rains.push({x:q.x,y:q.y,t:0,dmg:6+wave*1.5});rainMode=0;rainCd=45;return}
+    if(rainMode){rains.push({x:q.x,y:q.y,t:0,dmg:6+wave*1.5});rainMode=0;rainCd=70;return}
     const pb=popB()||popU();if(pb&&inR(q,pb)){const o=pb.ops.find(o=>inR(q,o));if(o){if(o.id)buyU(sel,o);else upg(sel,o.to)}return}
     const ce=cellAt(q);if(!ce)return;const t=tw[ce.x+','+ce.y];
     if(t){sel=sel===t?null:t;return}if(sel){sel=null;return}
-    const T=TT[tool];if(!canPlace(tool,ce.x,ce.y)){say(q.x,q.y-24,T.path?'Płot stawiasz na ścieżce':'Tu nie można postawić','#d9534f');return}
+    const T=TT[tool];if(tool=='bank'&&Object.values(tw).filter(o=>o.t=='bank').length>=3&&!tw[ce.x+','+ce.y]){say(q.x,q.y-24,'Maksymalnie 3 banki','#d9534f');return}
+    if(!canPlace(tool,ce.x,ce.y)){say(q.x,q.y-24,T.path?'Płot stawiasz na ścieżce':'Tu nie można postawić','#d9534f');return}
     if(money<T.cost){say(q.x,q.y-24,'Za mało ziarna','#d9534f');return}
     money-=T.cost;tw[ce.x+','+ce.y]={t:tool,x:ce.x,y:ce.y,cx:ce.x*CS+20,cy:Y0+ce.y*CS+20,lv:1,cd:0,hp:T.lv[0].hp||0,max:T.lv[0].hp||0,d:PC[ce.x+','+ce.y],face:true,ph:Math.random()*6,spent:T.cost,tg:T.tg||0}}
   c.addEventListener('pointerdown',e=>{e.preventDefault();c.focus();hv=pt(c,e);if(e.button==2){rainMode=0;sel=null;return}click(hv)});
@@ -669,11 +670,23 @@ function kurnik(box){
     if(T.shoot)return'Zasięg '+s.r+' · Siła '+f(s.dmg)+' · co '+f(s.rate)+' s'+(s.slow?' · spowalnia '+Math.round((1-s.slow)*100)+'%':'')+(s.spl?' · wybuch '+s.spl:'')+(t.t=='snajp'?' · przebija zbroję':'');
     if(t.t=='kogut')return'Zasięg '+s.r+' · kury obok rzucają o '+Math.round(s.buf*100)+'% szybciej';
     if(t.t=='zlota')return'+'+s.gold+' ziarna po każdej fali';
-    if(t.t=='bank')return'+'+s.inc+' ziarna na sekundę podczas fali';
+    if(t.t=='bank')return'+'+(+s.inc.toFixed(1))+' ziarna na sekundę podczas fali';
     if(t.t=='plot')return'Wytrzymałość '+Math.ceil(t.hp)+' / '+t.max;
     return'Zasięg '+s.r+' · spowalnia lisy o '+Math.round((1-s.sl)*100)+'%, wrony o 70%'}
-  function btn(b,label,on,col,sz){g.fillStyle=col||(on?'#ffe48a':'#fff');rr(g,b.x,b.y,b.w,b.h,10);g.fill();g.lineWidth=on?3.5:2.2;g.strokeStyle=OUT;g.stroke();
-    if(label){const ls=label.split('\n');ls.forEach((s,i)=>txt(g,s,b.x+b.w/2,b.y+b.h/2+(i-(ls.length-1)/2)*16,sz||15,col=='#7b5cf0'?'#fff':OUT))}}
+  /* ===== HUD w stylu Bloons TD 6: grube ciemne obrysy, biały tekst z obwódką, monety i serca ===== */
+  const HK='#0d2236',lumH=h=>{const m=/^#(..)(..)(..)$/.exec(h||'');return m?parseInt(m[1],16)*.3+parseInt(m[2],16)*.59+parseInt(m[3],16)*.11:255};
+  function txtO(s,x,y,sz,fill,al){g.font='900 '+sz+'px '+FONT;g.textAlign=al||'center';g.textBaseline='middle';g.lineJoin='round';g.lineWidth=Math.max(3,sz/4);g.strokeStyle=HK;g.strokeText(s,x,y);g.fillStyle=fill||'#fff';g.fillText(s,x,y)}
+  function coin(x,y,r){g.beginPath();g.arc(x,y,r,0,7);g.fillStyle='#ffc21a';g.fill();g.lineWidth=2.5;g.strokeStyle=HK;g.stroke();g.beginPath();g.arc(x,y,r*.62,0,7);g.strokeStyle='#d98f00';g.lineWidth=2;g.stroke();g.fillStyle='rgba(255,255,255,.65)';g.beginPath();g.ellipse(x-r*.3,y-r*.38,r*.24,r*.14,-.6,0,7);g.fill()}
+  function heart(x,y,s){g.save();g.translate(x,y);g.scale(s,s);g.beginPath();g.moveTo(0,9);g.bezierCurveTo(-18,-3,-9,-16,0,-7);g.bezierCurveTo(9,-16,18,-3,0,9);g.closePath();g.fillStyle='#e8344a';g.fill();g.lineWidth=2.5;g.strokeStyle=HK;g.stroke();g.fillStyle='rgba(255,255,255,.6)';g.beginPath();g.ellipse(-5,-6,3.2,2,-.6,0,7);g.fill();g.restore()}
+  function pill(x,y,w,h){g.fillStyle='rgba(13,34,54,.86)';rr(g,x,y,w,h,h/2);g.fill();g.lineWidth=3;g.strokeStyle=HK;g.stroke();g.strokeStyle='rgba(120,200,255,.5)';g.lineWidth=1.5;rr(g,x+3,y+3,w-6,h-6,h/2-3);g.stroke()}
+  function price(x,y,c,ok){coin(x+8,y,8);g.font='900 14px '+FONT;g.textAlign='left';g.textBaseline='middle';g.fillStyle=ok?'#7a5200':'#d9534f';g.fillText(String(c),x+21,y)}
+  function bar(y,h,top){const gr=g.createLinearGradient(0,y,0,y+h);gr.addColorStop(0,top?'#f3fbff':'#bfe3f8');gr.addColorStop(1,top?'#b4dcf4':'#e9f6ff');g.fillStyle=gr;g.fillRect(0,y,960,h);g.fillStyle=HK;g.fillRect(0,top?y+h-3:y,960,3);g.fillStyle='#3fb0e6';g.fillRect(0,top?y+h-5:y+3,960,2)}
+  function hud(){pill(8,8,88,40);heart(30,29,1.15);txtO(String(Math.ceil(lives)),50,29,22,'#fff','left');
+    pill(100,8,106,40);coin(122,28,13);txtO(String(Math.floor(money)),142,29,22,'#ffe27a','left');
+    pill(826,Y0+6,128,42);txtO('FALA '+wave,890,Y0+20,19);g.font='800 11px '+FONT;g.textAlign='center';g.fillStyle='#9fd6ff';g.fillText('rekord '+bests[mi],890,Y0+38)}
+  function btn(b,label,on,col,sz){const f=col||(on?'#ffe48a':'#fff');rr(g,b.x,b.y,b.w,b.h,12);g.fillStyle=f;g.fill();g.save();rr(g,b.x,b.y,b.w,b.h,12);g.clip();g.fillStyle='rgba(255,255,255,.3)';g.fillRect(b.x,b.y,b.w,b.h*.46);g.fillStyle='rgba(0,0,0,.13)';g.fillRect(b.x,b.y+b.h*.8,b.w,b.h*.2);g.restore();
+    rr(g,b.x,b.y,b.w,b.h,12);g.lineWidth=on?4:3;g.strokeStyle=on?'#ffb400':HK;g.stroke();
+    if(label){const dark=lumH(f)<175,ls=label.split('\n');ls.forEach((s,i)=>{const yy=b.y+b.h/2+(i-(ls.length-1)/2)*16;if(dark)txtO(s,b.x+b.w/2,yy,sz||15);else txt(g,s,b.x+b.w/2,yy,sz||15,OUT)})}}
   function draw(dt){
     field();
     const hc=hv&&(st=='build'||st=='wave')&&!rainMode?cellAt(hv):null;
@@ -706,12 +719,11 @@ function kurnik(box){
     if(rainMode&&hv&&hv.y>Y0&&hv.y<YB)ring(hv.x,hv.y,90,'rgba(255,215,0,.25)');
     if(st=='build'){const c2=counts(wave+1),s='Następna fala: '+Object.keys(c2).map(q=>ENN[q]+' ×'+c2[q]).join(', ');g.font='800 14px '+FONT;const w=g.measureText(s).width+20;
       g.fillStyle='rgba(255,255,255,.85)';rr(g,6,YB-30,w,24,8);g.fill();txt(g,s,16,YB-18,14,'#3a2c20','left')}
-    drawU();const pb=popB();if(pb){g.fillStyle='rgba(255,255,255,.97)';rr(g,pb.x,pb.y,pb.w,pb.h,14);g.fill();g.lineWidth=3;g.strokeStyle=OUT;g.stroke();txt(g,'Menu ulepszeń kury – wybierz:',pb.x+pb.w/2,pb.y+17,15);
+    drawU();const pb=popB();if(pb){g.fillStyle='#e9f6ff';rr(g,pb.x,pb.y,pb.w,pb.h,14);g.fill();g.lineWidth=4;g.strokeStyle='#0d2236';g.stroke();g.strokeStyle='#3fb0e6';g.lineWidth=2;rr(g,pb.x+3,pb.y+3,pb.w-6,pb.h-6,12);g.stroke();txt(g,'Menu ulepszeń kury – wybierz:',pb.x+pb.w/2,pb.y+17,15);
       pb.ops.forEach((o,i)=>{const ok=money>=o.c,on=hv&&inR(hv,o);g.fillStyle=on?'#fff4c2':ok?'#e6f7e0':'#f3f0ee';rr(g,o.x,o.y,o.w,o.h,10);g.fill();g.lineWidth=on?3:2;g.strokeStyle=OUT;g.stroke();
         hen(o.to,o.x+24,o.y+27,34,o.to=='kura'?2:1,true);txt(g,(i+1)+'. '+o.n,o.x+46,o.y+18,12,OUT,'left');txt(g,o.c+' ziarna',o.x+48,o.y+38,12,ok?'#1f6f3a':'#d9534f','left')})}
     /* gorny pasek */
-    g.fillStyle='rgba(255,255,255,.92)';g.fillRect(0,0,960,Y0-2);g.fillStyle=OUT;g.fillRect(0,Y0-2,960,2);
-    txt(g,'Ziarno: '+money,12,18,18,OUT,'left');txt(g,'Jajka: '+lives,12,40,16,'#5b4a3a','left');txt(g,'Fala: '+wave,118,18,18,OUT,'left');txt(g,'Rekord: '+bests[mi],118,40,14,'#5b4a3a','left');
+    bar(0,Y0,1);hud();
     if(rainMode){txt(g,'Kliknij na mapie, gdzie spadnie deszcz jajek',452,20,16);txt(g,'(prawy przycisk albo Esc anuluje)',452,40,13,'#5b4a3a')}
     else if(pb&&hv&&pb.ops.some(o=>inR(hv,o))){const o=pb.ops.find(o=>inR(hv,o));txt(g,(o.to=='kura'?'Kura poziom 2':TT[o.to].n)+' · '+o.c+' ziarna',212,18,16,OUT,'left');txt(g,o.to=='kura'?'Mocniejsza, szybsza i z większym zasięgiem.':TT[o.to].d,212,40,13,'#5b4a3a','left')}
     else if(sel){const T=TT[sel.t];txt(g,(sel.t=='plot'&&sel.lv>1?'Kamienny mur':T.n)+(sel.lv>1&&sel.t!='plot'?' '+'★'.repeat(sel.lv-1):''),212,16,16,OUT,'left');g.font='800 12px '+FONT;
@@ -719,16 +731,16 @@ function kurnik(box){
       txt(g,s,212,34,12,'#5b4a3a','left');if(s2)txt(g,s2,212,48,12,'#5b4a3a','left')}
     else{const T=TT[tool];txt(g,T.n+' · '+T.cost+' ziarna',212,18,16,OUT,'left');txt(g,T.d,212,40,13,'#5b4a3a','left')}
     for(const b of topB()){
-      if(b.id=='go')btn(b,st=='wave'?'Fala trwa…':'Start\nfali ▶',0,st=='build'?'#7b5cf0':'#ddd6f7',st=='wave'?13:15);
-      else if(b.id=='spd')btn(b,'▶ x'+spd,spd>1);
-      else if(b.id=='rain')btn(b,rainCd>0?'Deszcz\n'+Math.ceil(rainCd)+' s':'Deszcz\njajek',rainMode,rainCd>0?'#eee':'#fff3b0',13);
+      if(b.id=='go')btn(b,st=='wave'?'Fala trwa…':'START\n▶▶',0,st=='build'?'#3fbf2f':'#8fc98a',st=='wave'?13:16);
+      else if(b.id=='spd')btn(b,'▶ x'+spd,spd>1,spd>1?'#ffb400':'#5ab0e6',15);
+      else if(b.id=='rain')btn(b,rainCd>0?'Deszcz\n'+Math.ceil(rainCd)+' s':'Deszcz\njajek',rainMode,rainCd>0?'#9db3c4':'#f7a72b',13);
       else if(b.id=='up'){const T=TT[sel.t];btn(b,sel.lv>=T.lv.length?'Maks.':'Ulepsz\n'+T.up[sel.lv-1],0,sel.lv<T.lv.length&&money>=T.up[sel.lv-1]?'#c8f0c0':'#fff',13)}
-      else if(b.id=='sell')btn(b,'Sprzedaj\n+'+Math.floor(sel.spent*.6),0,'#ffd9d6',13);
+      else if(b.id=='sell')btn(b,'Sprzedaj\n+'+Math.floor(sel.spent*.5),0,'#e0463c',13);
       else btn(b,'Cel:\n'+TG[sel.tg],0,'#fff',12)}
     /* dolny pasek */
-    g.fillStyle='rgba(255,255,255,.92)';g.fillRect(0,YB,960,540-YB);g.fillStyle=OUT;g.fillRect(0,YB,960,2);
-    TL.forEach((t,i)=>{const b=tb(i),T=TT[t];btn(b,'',t==tool&&!sel);icon(t,b.x+26,b.y+19);txt(g,(i+1)+'. '+T.s,b.x+90,b.y+12,14,OUT);txt(g,T.cost+' ziarna',b.x+90,b.y+28,13,money<T.cost?'#d9534f':'#5b4a3a')});
-    txt(g,'Kliknij postawioną kurę → menu ulepszeń:',716,YB+15,14,OUT);txt(g,'lodowa · snajperka · bombowa · kogut · złota · bank',716,YB+32,13,'#5b4a3a');
+    bar(YB,540-YB,0);
+    TL.forEach((t,i)=>{const b=tb(i),T=TT[t],ok=money>=T.cost;btn(b,'',t==tool&&!sel,t==tool&&!sel?'#fff0b0':ok?'#fff':'#dde6ee');icon(t,b.x+26,b.y+19);txt(g,(i+1)+'. '+T.s,b.x+90,b.y+12,14,OUT);price(b.x+72,b.y+28,T.cost,ok)});
+    txt(g,'Kliknij kurę → ulepszenia:',798,YB+14,13,OUT);txt(g,'lodowa · snajperka · bombowa · kogut · złota',798,YB+31,11,'#34556e');
     fx.forEach(f=>{f.t+=dt;const L=f.big?2.2:1.2;g.globalAlpha=Math.max(0,1-f.t/L);txt(g,f.s,f.x,f.y-f.t*(f.big?12:36),f.big?28:16,f.c||'#1f6f3a')});g.globalAlpha=1;fx=fx.filter(f=>f.t<(f.big?2.2:1.2));
     if(st=='end')panel(g,'Lisy dobrały się do jajek!',['Mapa: '+M.n+' · przetrwane fale: '+(wave-1)+' · pokonane lisy: '+kills,rec?'Nowy rekord! 🎉':'Rekord na tej mapie: '+bests[mi]+' fal'],'Kliknij, żeby wrócić do wyboru mapy')}
   function drawMenu(){field();g.fillStyle='rgba(255,255,255,.94)';rr(g,140,74,680,420,24);g.fill();g.lineWidth=4;g.strokeStyle=OUT;g.stroke();
@@ -824,6 +836,73 @@ function football(box){
     if(st=='end')panel(g,sc[0]>sc[1]?'Wygrana! 🏆':sc[0]<sc[1]?'Przegrana':'Remis',['Wynik: Ty '+sc[0]+' : '+sc[1]+' Boty','Wygrane mecze: '+wins],'Kliknij, żeby zagrać jeszcze raz')});
 }
 
+/* =========================================================
+   8. CHICKEN PING PONG (pierwszy do 7 punktow, 3 poziomy trudnosci)
+   ========================================================= */
+function pingpong(box){
+  const c=mk(box),g=c.getContext('2d'),k=keys(),p={},FX=40,FY=56,FW=880,FH=460,MY=FY+FH/2,PW=14,PH=96,BR=11,WIN=7,LX=FX+34,RX=FX+FW-34;
+  const LV=[{n:'Łatwy',sp:260,aim:.15,err:80,rt:.3,v0:330,acc:26,col:'#1f9d55',d:'Wolny bot, który często się myli.'},
+    {n:'Normalny',sp:430,aim:.65,err:42,rt:.14,v0:400,acc:34,col:'#d08a00',d:'Bot dobrze celuje, ale piłka z czasem przyspiesza.'},
+    {n:'Trudny',sp:640,aim:1,err:24,rt:.05,v0:470,acc:44,col:'#d9534f',d:'Szybki i celny bot. Wygra, jeśli popełnisz błąd.'}];
+  let lv=Math.min(2,Math.max(0,+ST.get('pingLv',1)||1)),st='menu',T=0,dead=0,sc=[0,0],ball,rally=0,maxR=0,fx=[],wait=0,ptr=null;
+  const me={y:MY,vy:0},bot={y:MY,ty:MY,t:0,off:0},bests=[0,1,2].map(i=>ST.get('pingB'+i,0)),wins=[0,1,2].map(i=>ST.get('pingW'+i,0));
+  const BTN=i=>({x:480-255+i*175,y:330,w:160,h:50}),inB=(q,b)=>q.x>=b.x&&q.x<=b.x+b.w&&q.y>=b.y&&q.y<=b.y+b.h;
+  const cl=(v,a,b)=>Math.max(a,Math.min(b,v));
+  const mis=()=>(Math.random()*2-1)*LV[lv].err*(.4+Math.hypot(ball.vx,ball.vy)/450);
+  function serve(dir){ball={x:480,y:MY,vx:dir*LV[lv].v0,vy:(Math.random()-.5)*220,rot:0};rally=0;wait=.9;bot.off=mis()}
+  function begin(i){lv=i;ST.set('pingLv',lv);sc=[0,0];maxR=0;me.y=bot.y=bot.ty=MY;st='play';serve(Math.random()<.5?1:-1)}
+  function land(){const t=(RX-PW/2-BR-ball.x)/ball.vx,H=FH-2*BR;let y=ball.y-FY-BR+ball.vy*t;y=((y%(2*H))+2*H)%(2*H);if(y>H)y=2*H-y;return y+FY+BR}
+  function hit(pd,dir){const off=cl((ball.y-pd.y)/(PH/2),-1,1),s=Math.min(1250,Math.hypot(ball.vx,ball.vy)+LV[lv].acc),a=pd===bot?(me.y<MY?1:-1)*LV[lv].aim*(.6+.4*Math.random())+(Math.random()-.5)*.1:off*1.12+(Math.random()-.5)*.12;
+    ball.vx=Math.cos(a)*s*dir;ball.vy=Math.sin(a)*s+(pd.vy||0)*.2;ball.x=dir>0?LX+PW/2+BR:RX-PW/2-BR;rally++;if(rally>maxR)maxR=rally;pd.kick=.12;bot.off=mis()}
+  function point(w){sc[w]++;fx.push({s:w?'Bot punkt':'Punkt!',t:0});
+    if(sc[w]>=WIN){st='end';dead=0;if(!w){wins[lv]++;ST.set('pingW'+lv,wins[lv])}if(maxR>bests[lv]){bests[lv]=maxR;ST.set('pingB'+lv,maxR)}return}
+    if(maxR>bests[lv]){bests[lv]=maxR;ST.set('pingB'+lv,maxR)}serve(w?1:-1)}
+  function step(dt){const L=LV[lv];
+    let dy=(k.ArrowDown||k.KeyS?1:0)-(k.ArrowUp||k.KeyW?1:0),py=me.y;
+    if(dy)me.y+=dy*560*dt;else if(ptr!=null){const d=ptr-me.y;me.y+=Math.sign(d)*Math.min(Math.abs(d),820*dt)}
+    me.y=cl(me.y,FY+PH/2,FY+FH-PH/2);me.vy=(me.y-py)/Math.max(dt,.001);
+    /* bot */
+    bot.t-=dt;if(bot.t<=0){bot.t=L.rt;bot.ty=ball.vx>0?land()+bot.off:MY+(ball.vx<0?(ball.y-MY)*.15:0)}
+    const by=bot.y,dd=bot.ty-bot.y;bot.y=cl(bot.y+Math.sign(dd)*Math.min(Math.abs(dd),L.sp*dt),FY+PH/2,FY+FH-PH/2);bot.vy=(bot.y-by)/Math.max(dt,.001);
+    if(me.kick>0)me.kick-=dt;if(bot.kick>0)bot.kick-=dt;
+    if(wait>0){wait-=dt;return}
+    ball.x+=ball.vx*dt;ball.y+=ball.vy*dt;ball.rot+=ball.vx*dt/BR;
+    if(ball.y<FY+BR){ball.y=FY+BR;ball.vy=Math.abs(ball.vy)}if(ball.y>FY+FH-BR){ball.y=FY+FH-BR;ball.vy=-Math.abs(ball.vy)}
+    if(ball.vx<0&&ball.x-BR<=LX+PW/2&&ball.x>LX-PW&&Math.abs(ball.y-me.y)<=PH/2+BR)hit(me,1);
+    else if(ball.vx>0&&ball.x+BR>=RX-PW/2&&ball.x<RX+PW&&Math.abs(ball.y-bot.y)<=PH/2+BR)hit(bot,-1);
+    if(ball.x<FX-30)point(1);else if(ball.x>FX+FW+30)point(0)}
+  c.addEventListener('pointerdown',e=>{e.preventDefault();c.focus();const q=pt(c,e);
+    if(st=='menu'||(st=='end'&&dead>.6)){if(st=='end'){st='menu';return}for(let i=0;i<3;i++)if(inB(q,BTN(i))){begin(i);return}return}ptr=q.y});
+  c.addEventListener('pointermove',e=>{if(st=='play')ptr=pt(c,e).y});
+  c._dbg=()=>({me,bot,get ball(){return ball},step,begin,point,get sc(){return sc},get st(){return st},get maxR(){return maxR},get rally(){return rally},LV,set:o=>{if(o.ptr!==undefined)ptr=o.ptr}});
+  function pad2(x,y,h,col,right,pd){g.fillStyle='rgba(0,0,0,.18)';g.beginPath();g.ellipse(x+(right?-6:6),y+h/2+8,26,7,0,0,7);g.fill();
+    chk(g,x+(right?24:-24),y,50,col,!right);g.save();g.translate(x,y);const kk=pd.kick>0?(right?-5:5):0;g.fillStyle='#b07a3c';g.strokeStyle=OUT;g.lineWidth=3;rr(g,-PW/2+kk,-h/2,PW,h,6);g.fill();g.stroke();g.fillStyle='#d95b43';rr(g,-PW/2+3+kk,-h/2+8,PW-6,h-16,4);g.fill();g.restore()}
+  run(c,k,dt=>{T+=dt;dead+=dt;
+    if(st=='menu'){for(let i=0;i<3;i++)if(edge(k,p,'Digit'+(i+1)))begin(i);if(st=='menu'&&(edge(k,p,'Space')|edge(k,p,'Enter')))begin(lv)}
+    else if(st=='end'){if(dead>.6&&(edge(k,p,'Space')|edge(k,p,'Enter')))st='menu'}
+    else step(dt);
+    /* stol */
+    g.fillStyle='#2f7d32';g.fillRect(0,0,960,540);g.fillStyle='#1b5fa8';rr(g,FX-14,FY-14,FW+28,FH+28,18);g.fill();g.lineWidth=4;g.strokeStyle=OUT;g.stroke();
+    g.fillStyle='#2272c4';g.fillRect(FX,FY,FW,FH);g.strokeStyle='rgba(255,255,255,.9)';g.lineWidth=4;g.strokeRect(FX,FY,FW,FH);
+    g.setLineDash([16,14]);g.beginPath();g.moveTo(480,FY);g.lineTo(480,FY+FH);g.stroke();g.setLineDash([]);
+    g.fillStyle='rgba(255,255,255,.55)';g.fillRect(476,FY-2,8,FH+4);
+    pad2(LX,me.y,PH,'#F5C518',false,me);pad2(RX,bot.y,PH,'#E5534B',true,bot);
+    if(ball&&st!='menu'){g.save();g.translate(ball.x,ball.y);g.fillStyle='rgba(0,0,0,.22)';g.beginPath();g.ellipse(3,BR,BR,4,0,0,7);g.fill();g.rotate(ball.rot*.5);g.fillStyle='#fff7e6';g.strokeStyle=OUT;g.lineWidth=2.5;g.beginPath();g.ellipse(0,0,BR*.82,BR,0,0,7);g.fill();g.stroke();g.fillStyle='rgba(180,140,90,.5)';g.beginPath();g.arc(-2,-3,2,0,7);g.arc(3,3,1.6,0,7);g.fill();g.restore()}
+    /* HUD */
+    g.fillStyle='rgba(255,255,255,.9)';rr(g,300,8,360,40,14);g.fill();g.lineWidth=2.5;g.strokeStyle=OUT;g.stroke();
+    txt(g,'Ty '+sc[0]+' : '+sc[1]+' Bot',480,29,22);txt(g,LV[lv].n,FX,28,16,'#fff','left');txt(g,'Wymiana: '+rally+' · rekord '+bests[lv],FX+FW,28,15,'#fff','right');
+    fx.forEach(f=>{f.t+=dt;g.globalAlpha=Math.max(0,1-f.t/1.2);txt(g,f.s,480,200-f.t*24,44,'#fff');g.globalAlpha=1});fx=fx.filter(f=>f.t<1.2);
+    if(st=='play'&&wait>.2&&sc[0]+sc[1]==0)txt(g,'Gotowi?',480,200,40,'#fff');
+    if(st=='menu'){g.fillStyle='rgba(255,255,255,.95)';rr(g,150,96,660,330,24);g.fill();g.lineWidth=4;g.strokeStyle=OUT;g.stroke();
+      txt(g,'Chicken Ping Pong 🏓',480,136,36);txt(g,'Pierwszy do '+WIN+' punktów wygrywa. Odbijaj jajko deską!',480,180,17,'#3a2c20');
+      txt(g,'Im dalej od środka deski trafisz, tym ostrzejszy kąt. Każde odbicie przyspiesza piłkę.',480,208,15,'#5b4a3a');
+      txt(g,'Sterowanie: strzałki / W S albo przesuwaj palec lub myszkę w górę i w dół.',480,236,15,'#5b4a3a');
+      txt(g,'Wybierz poziom (klik albo 1 / 2 / 3):',480,300,17,'#7b5cf0');
+      LV.forEach((l,i)=>{const b=BTN(i),on=lv==i;g.fillStyle=on?'#ffe48a':'#fff';rr(g,b.x,b.y,b.w,b.h,12);g.fill();g.lineWidth=on?4:2.5;g.strokeStyle=on?l.col:OUT;g.stroke();txt(g,(i+1)+'. '+l.n,b.x+b.w/2,b.y+20,18);txt(g,'wygrane: '+wins[i],b.x+b.w/2,b.y+39,12,'#5b4a3a')});
+      txt(g,LV[lv].d,480,402,14,LV[lv].col)}
+    if(st=='end')panel(g,sc[0]>sc[1]?'Wygrana! 🏆':'Bot wygrał',['Wynik: Ty '+sc[0]+' : '+sc[1]+' Bot · poziom '+LV[lv].n,'Najdłuższa wymiana: '+maxR+' (rekord '+bests[lv]+')'],'Kliknij, żeby wrócić do wyboru poziomu')});
+}
+
 /* ---------- lista gier dla strony ---------- */
 window.GRY=[
   {id:'lis',name:'Walnij lisa',built:1,run:walnij,pics:['img/gra-lis.jpg'],desc:'Lisy wyskakują z dziur w kurniku, a Ty je klepiesz! Masz 60 sekund. Seria trafień daje bonus, ale uważaj: za uderzenie kurczaka tracisz punkty.\n\nSterowanie: klik albo dotyk, a na klawiaturze Q W E · A S D · Z X C (każda litera to jedna dziura).'},
@@ -831,7 +910,8 @@ window.GRY=[
   {id:'ucieczka',name:'Ucieczka przed lisem',built:1,run:ucieczka,pics:['img/gra-ucieczka.jpg'],desc:'Biegasz po podwórku, zbierasz ziarno i uciekasz przed lisami. Co 8 ziaren przychodzi nowy lis! Złota kukurydza na chwilę straszy lisy, a wtedy możesz je przegonić.\n\nSterowanie: strzałki albo WASD, a na telefonie przytrzymaj palec tam, gdzie kurczak ma biec.'},
   {id:'liga',name:'Kurza Liga',built:1,run:liga,pics:['img/gra-liga.jpg'],desc:'Sport kurczaków! Labirynt i dwie drużyny 5 na 5: Ty i 4 boty przeciwko 5 botom. Rzucasz bombami usypiającymi. Masz tylko 1 bombę: po rzucie musisz się wycofać przez swoją bramę na obręcz labiryntu i przebiec po znikających kafelkach do gniazda po nową.\n\nJak zaśniesz, oglądasz mecz, aż boty się rozstrzygną (można przyspieszyć). Wybierasz skórkę dla całej swojej drużyny, a rywale zawsze dostają inny kolor. Za każdy mecz dostajesz nową skórkę.\n\nSterowanie: strzałki/WASD i spacja, a na telefonie przyciski na ekranie.'},
   {id:'waz',name:'Ziarenko po ziarenku',built:1,run:waz,pics:['img/gra-waz.jpg'],desc:'Zbierasz ziarno, a za Tobą maszerują kolejne kurczaczki! Im dłuższy ogonek, tym trudniej. Nie możesz wpaść na płot ani na własny ogonek. Złote ziarno daje +3 i dwa kurczaczki naraz, a z każdym ziarnem marsz jest trochę szybszy.\n\nSterowanie: strzałki albo WASD, a na telefonie przesuń palcem w stronę, w którą ma skręcić kurczak.'},
-  {id:'kurnik',name:'Obrona kurnika',built:1,run:kurnik,pics:['img/gra-kurnik.jpg'],desc:'Lisy idą ścieżką prosto do kurnika po jajka! Wybierz jedną z 3 map (Łąka, Las, Strumyk). Stawiasz zwykłe kury, a potem w menu ulepszeń wybierasz, w co je zmienić:\n\n• Kura ★★★ – coraz mocniejsze jajka\n• Kura lodowa – spowalnia lisy\n• Kura snajperka – strzela daleko i przebija zbroję\n• Kura bombowa – wybuchowe jajka\n• Kogut – przyspiesza kury obok\n• Złota kura – daje ziarno po każdej fali\n\nDo tego stawiasz płoty (ulepszane w kamienny mur), które lisy muszą przegryźć, i strachy na wróble, które spowalniają lisy i straszą wrony.\n\nUważaj na szybkie lisy, lisy w zbroi, wrony, mamy lisów i wielkiego lisa co 5 fal. W razie kłopotów użyj deszczu jajek!\n\nSterowanie: myszka albo dotyk. Kliknij postawioną kurę, żeby otworzyć menu ulepszeń, sprzedać ją albo zmienić cel. Klawisze: 1–3 wybór (w menu ulepszeń 1–6), spacja = start fali, F = szybkość, R = deszcz jajek, U = ulepsz, X = sprzedaj.'},
-  {id:'football',name:'Chicken Football',built:1,run:football,pics:['img/gra-football.jpg'],desc:'Piłka nożna kurczaków! Ty i Twój bramkarz kontra dwa boty. Mecz trwa 90 sekund.\n\nNajważniejsze: im dłużej biegniesz w jedną stronę, tym bardziej się rozpędzasz i tym mocniej kopiesz piłkę (pasek pod kurczakiem). Bieg w bok albo na ukos nie zabiera rozpędu – traci się go dopiero przy zawróceniu albo zatrzymaniu!\n\nSterowanie: strzałki albo WASD, a na telefonie przytrzymaj palec tam, gdzie kurczak ma biec.'}
+  {id:'kurnik',name:'Obrona kurnika',built:1,run:kurnik,pics:['img/gra-kurnik.jpg'],desc:'Lisy idą ścieżką prosto do kurnika po jajka! Wybierz jedną z 3 map (Łąka, Las, Strumyk). Stawiasz zwykłe kury, a potem w menu ulepszeń wybierasz, w co je zmienić:\n\n• Kura ★★★ – coraz mocniejsze jajka\n• Kura lodowa – spowalnia lisy\n• Kura snajperka – strzela daleko i przebija zbroję\n• Kura bombowa – wybuchowe jajka\n• Kogut – przyspiesza kury obok\n• Złota kura – daje ziarno po każdej fali\n• Bank kur – produkuje ziarno w czasie fali (maks. 3 banki, nie wystarczą na całą obronę)\n\nDo tego stawiasz płoty (ulepszane w kamienny mur), które lisy muszą przegryźć, i strachy na wróble, które spowalniają lisy i straszą wrony.\n\nUważaj na szybkie lisy, lisy w zbroi, wrony, mamy lisów i wielkiego lisa co 5 fal. W razie kłopotów użyj deszczu jajek!\n\nSterowanie: myszka albo dotyk. Kliknij postawioną kurę, żeby otworzyć menu ulepszeń, sprzedać ją albo zmienić cel. Klawisze: 1–3 wybór (w menu ulepszeń 1–6), spacja = start fali, F = szybkość, R = deszcz jajek, U = ulepsz, X = sprzedaj.'},
+  {id:'football',name:'Chicken Football',built:1,run:football,pics:['img/gra-football.jpg'],desc:'Piłka nożna kurczaków! Ty i Twój bramkarz kontra dwa boty. Mecz trwa 90 sekund.\n\nNajważniejsze: im dłużej biegniesz w jedną stronę, tym bardziej się rozpędzasz i tym mocniej kopiesz piłkę (pasek pod kurczakiem). Bieg w bok albo na ukos nie zabiera rozpędu – traci się go dopiero przy zawróceniu albo zatrzymaniu!\n\nSterowanie: strzałki albo WASD, a na telefonie przytrzymaj palec tam, gdzie kurczak ma biec.'},
+  {id:'pingpong',name:'Chicken Ping Pong',built:1,run:pingpong,pics:['img/gra-pingpong.jpg'],desc:'Ping pong kurczaków! Odbijasz jajko deską, a bot po drugiej stronie stołu robi to samo. Pierwszy do 7 punktów wygrywa.\n\nIm dalej od środka deski trafisz jajko, tym ostrzejszy kąt odbicia. Każde odbicie przyspiesza jajko, więc wymiany robią się szalone. Masz 3 poziomy trudności (Łatwy, Normalny, Trudny) i zapisywany rekord najdłuższej wymiany.\n\nSterowanie: strzałki albo W S, a na telefonie lub myszką przesuwaj palec w górę i w dół.'}
 ];
 })();
