@@ -135,8 +135,8 @@ function walnij(box){
 function proca(box){
   const c=mk(box),g=c.getContext('2d'),k=keys(),p={},A={x:172,y:368},GR=470,GV=760,PW=6.2,MAXP=140;
   let st='start',lvl=1,score=0,best=ST.get('proca',0),eggs=0,crows=[],shots=[],splats=[],fx=[],drag=null,aim={a:-.75,p:.75},msg=0,rec=false,kb=false,T=0,clr=0;
-  function level(n){lvl=n;eggs=Math.max(6,11-Math.floor(n/2));crows=[];shots=[];splats=[];msg=1.6;clr=0;
-    const gr=Math.min(2+n,6),fl=Math.min(Math.max(0,n-1),4);
+  function level(n){lvl=n;crows=[];shots=[];splats=[];msg=1.6;clr=0;
+    const gr=Math.min(2+n,6),fl=Math.min(Math.max(0,n-1),4);eggs=gr+fl+Math.max(2,5-Math.floor(n/3));
     for(let i=0;i<gr;i++)crows.push({x:570+i*62+Math.random()*10,y:(n>3&&i%2)?246:316,tall:n>3&&i%2,fly:0,al:1,ph:Math.random()*6});
     for(let i=0;i<fl;i++)crows.push({x:540+Math.random()*360,y:90+Math.random()*120,vx:(Math.random()<.5?-1:1)*(60+n*10),fly:1,al:1,ph:Math.random()*6})}
   function begin(){score=0;rec=false;st='play';level(1)}
