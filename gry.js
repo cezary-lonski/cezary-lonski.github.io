@@ -31,10 +31,11 @@ function pad(c,k,o){o=o||{};if(!(matchMedia('(pointer:coarse)').matches||'ontouc
   let id=null;const mv=e=>{const r=base.getBoundingClientRect(),R=r.width/2;let x=e.clientX-r.left-R,y=e.clientY-r.top-R;const l=Math.hypot(x,y),m=R*.62;if(l>m){x*=m/l;y*=m/l}
     kn.style.transform='translate('+x+'px,'+y+'px)';const nx=x/m,ny=y/m,a=[];
     if(Math.hypot(nx,ny)>.3){if(o.four){if(Math.abs(nx)>Math.abs(ny))a.push(nx<0?D[0]:D[1]);else a.push(ny<0?D[2]:D[3])}else{if(nx<-.38)a.push(D[0]);if(nx>.38)a.push(D[1]);if(ny<-.38)a.push(D[2]);if(ny>.38)a.push(D[3])}}set(a)};
-  base.addEventListener('pointerdown',e=>{e.preventDefault();id=e.pointerId;base.setPointerCapture(id);kn.style.transition='none';mv(e)});
-  base.addEventListener('pointermove',e=>{if(e.pointerId===id)mv(e)});
+  const tm=e=>{if(id!==null&&e.cancelable)e.preventDefault()},mw=e=>{if(e.pointerId===id)mv(e)},uw=e=>{if(e.pointerId===id){removeEventListener('pointermove',mw);removeEventListener('pointerup',uw);removeEventListener('pointercancel',uw);up(e)}};base.addEventListener('touchmove',tm,{passive:false});addEventListener('touchmove',tm,{passive:false});
+  base.addEventListener('pointerdown',e=>{e.preventDefault();id=e.pointerId;try{base.setPointerCapture(id)}catch(_){}kn.style.transition='none';mv(e);addEventListener('pointermove',mw);addEventListener('pointerup',uw);addEventListener('pointercancel',uw)});
+
   const up=e=>{if(e.pointerId!==id)return;id=null;kn.style.transition='transform .08s';kn.style.transform='';set([])};
-  base.addEventListener('pointerup',up);base.addEventListener('pointercancel',up);
+
   const bs=document.createElement('div');bs.style.cssText='display:flex;gap:14px;align-items:center';
   (o.b||[['Space','A']]).forEach(([code,t],i)=>{const b=document.createElement('button');b.textContent=t;
     const z=i?64:88;b.style.cssText='width:'+z+'px;height:'+z+'px;border-radius:50%;border:3px solid '+OUT+';box-shadow:0 4px 0 '+OUT+';background:'+(i?'#9AD0F5':'#E5534B')+';color:#fff;font:800 '+(i?22:30)+'px/1 system-ui,sans-serif;text-shadow:0 2px 0 rgba(0,0,0,.35);touch-action:none;-webkit-tap-highlight-color:transparent';
