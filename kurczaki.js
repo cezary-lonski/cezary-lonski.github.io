@@ -101,6 +101,10 @@ body:has(#lk:not([hidden])) #ckp{margin-right:72px}
 .ckm pre{background:#14151F;color:#e8e8f4;padding:10px;border-radius:10px;overflow-x:auto;font-size:13px;white-space:pre}.ckm code{font-family:Consolas,monospace;font-size:.92em}
 .ckin{display:flex;gap:8px;padding:10px;border-top:1px solid var(--ln)}.ckin textarea{resize:none;height:46px}
 .ckset{padding:14px;border:1px dashed var(--acc);border-radius:12px;margin:10px 0;display:flex;flex-direction:column;gap:8px}
+.ckthink{display:flex;align-items:center;gap:6px}.ckthink img{width:40px;height:40px;object-fit:contain;transform-origin:50% 90%;animation:ckhmm 1.8s ease-in-out infinite;margin-right:4px}
+.ckthink i{width:7px;height:7px;border-radius:50%;background:var(--acc);animation:ckdot 1.2s ease-in-out infinite}.ckthink i:nth-of-type(2){animation-delay:.15s}.ckthink i:nth-of-type(3){animation-delay:.3s}
+@keyframes ckhmm{0%,100%{transform:rotate(-12deg)}50%{transform:rotate(12deg)}}
+@keyframes ckdot{0%,80%,100%{transform:translateY(0);opacity:.4}40%{transform:translateY(-6px);opacity:1}}
 .ckbar{height:8px;border-radius:6px;background:#0001;overflow:hidden}.ckbar>div{height:100%;width:0;background:var(--acc);transition:width .3s}
 .cksl{display:flex;flex-direction:column;align-items:center;gap:6px;text-align:center;padding:18px;margin:10px auto;max-width:360px;border-radius:16px;background:#7b5cf014;color:var(--mu)}
 .cksl b{color:var(--tx,inherit);font-size:17px}.cksl .cktm{font-style:normal;font-weight:800;font-variant-numeric:tabular-nums}
@@ -224,8 +228,8 @@ CHK.pageAI=function(m){m.innerHTML='';const w=document.createElement('div');w.cl
   async function send(){const text=ta.value.trim();if(!text||busy)return;ta.value='';const ub=add('user',text);
     if(IMGRE.test(text)){const d=add('model','');d.innerHTML='Ja jestem tylko chatbotem i nie wygeneruję obrazów, zdjęć ani filmów 🐔<br>Do tego służy <a href="'+aiLink()+'"><b>aplikacja Chicken AI</b></a>: jeśli masz kartę graficzną NVIDIA z co najmniej 6 GB pamięci, wygeneruje je lokalnie na Twoim komputerze. Tutaj nic za to nie płacisz.';hist.push({role:'user',text},{role:'model',text:'(odesłano do aplikacji Chicken AI)'});sessionStorage.setItem('ck_chat',JSON.stringify(hist.slice(-30)));return}
     if(S.t<1&&navigator.onLine!==false&&!(offReady()&&!hasGemini())){ub.remove();ta.value=text;add('model','').innerHTML='Nie masz już tokenów 😢 Zagraj w gry, żeby zdobyć monetki, i wymień je na tokeny w <a href="#sklep"><b>Chicken Shop</b></a>.';return}
-    busy=true;go.disabled=true;const wait=add('model','Chicken AI pisze…');
-    try{const msgs=[...hist.slice(-12),{role:'user',text}];const r=await ask(msgs,p=>{wait.textContent='Ładuję model offline… '+Math.round((p.progress||0)*100)+'%'});const out=r.text;
+    busy=true;go.disabled=true;const wait=add('model','');wait.innerHTML='<div class="ckthink"><img src="img/ck/chicken-ai.png" alt=""><span class="l">Chicken AI myśli</span><i></i><i></i><i></i></div>';box.scrollTop=box.scrollHeight;
+    try{const msgs=[...hist.slice(-12),{role:'user',text}];const r=await ask(msgs,p=>{(wait.querySelector('.l')||wait).textContent='Ładuję model offline… '+Math.round((p.progress||0)*100)+'%'});const out=r.text;
       if(!r.offline)CHK.spendTokens(1);
       wait.innerHTML=md(out)+(r.offline?'<div style="font-size:12px;opacity:.6;margin-top:6px">tryb offline · bez kosztu tokenów</div>':'');hist.push({role:'user',text},{role:'model',text:out});sessionStorage.setItem('ck_chat',JSON.stringify(hist.slice(-30)))}
     catch(e){if(e.message=='LIMIT'){wait.remove();ub.remove();ta.value=text;const u=Date.now()+e.wait*1000;localStorage.setItem('ck_sleep',u);busy=false;showSleep(u);box.scrollTop=box.scrollHeight;return}
