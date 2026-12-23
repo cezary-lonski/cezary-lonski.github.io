@@ -76,6 +76,7 @@ window.CHK=CHK;
 
 /* ---------- ui: pigulka w naglowku i toasty ---------- */
 const css=document.createElement('style');css.textContent=`
+body:has(#lk:not([hidden])) #ckp{margin-right:72px}
 #ckp{margin-left:auto;display:flex;gap:6px;align-items:center;text-decoration:none}
 #ckp span{display:inline-flex;align-items:center;gap:6px;background:var(--card);border:1px solid var(--ln);border-radius:22px;padding:4px 12px 4px 5px;font:900 15px var(--F);color:var(--tx)}
 #ckp span.t{border-color:#f6c21a}
@@ -179,29 +180,32 @@ async function askOnline(msgs){const cfg=(()=>{try{return JSON.parse(localStorag
   if(!r.ok)throw new Error((j.error&&j.error.message)||'Błąd '+r.status);
   const t=(((j.candidates||[])[0]||{}).content||{}).parts;return t?t.map(p=>p.text||'').join(''):'(brak odpowiedzi)'}
 /* online: Gemini; bez internetu (albo gdy siec padnie): lokalny model WebLLM, o ile jest pobrany. Offline = bez kosztu tokenow. */
+function hasGemini(){if(PROXY)return true;try{return!!JSON.parse(localStorage.getItem('ck_ai')).key}catch(e){return false}}
 async function ask(msgs,onp){
   if(navigator.onLine===false){if(!offReady())throw new Error('OFFNOMODEL');return{text:await askOffline(msgs,onp),offline:true}}
+  /* bez Gemini (brak klucza, zly klucz, awaria) odpowiada model offline; limit = kurczak idzie spac */
+  if(!hasGemini()&&offReady())return{text:await askOffline(msgs,onp),offline:true};
   try{return{text:await askOnline(msgs)}}
-  catch(e){if(!(e instanceof TypeError))throw e;if(offReady())return{text:await askOffline(msgs,onp),offline:true};throw new Error('NONET')}}
+  catch(e){if(e.message=='LIMIT')throw e;if(offReady())return{text:await askOffline(msgs,onp),offline:true};if(e instanceof TypeError)throw new Error('NONET');throw e}}
 CHK.pageAI=function(m){m.innerHTML='';const w=document.createElement('div');w.className='ckw';m.append(w);
   const hd=document.createElement('div');hd.className='ckh';const im=document.createElement('img');im.src='img/ck/chicken-ai.png';im.style.cssText='height:54px';hd.append(im);const h1=document.createElement('h1');h1.textContent='Chicken AI';hd.append(h1);
   const bal=document.createElement('div');bal.className='ckbal';bal.style.marginLeft='auto';hd.append(bal);w.append(hd);
   const setBox=document.createElement('div');w.append(setBox);const offBox=document.createElement('div');w.append(offBox);
   const chat=document.createElement('div');chat.className='ckchat';const box=document.createElement('div');box.className='ckmsgs';
   const form=document.createElement('div');form.className='ckin';const ta=document.createElement('textarea');ta.placeholder='Napisz wiadomość… (Enter wysyła, Shift+Enter nowa linia)';const go=document.createElement('button');go.className='bt';go.textContent='Wyślij';form.append(ta,go);chat.append(box,form);w.append(chat);
-  const note=document.createElement('p');note.className='cknote';note.textContent='1 wiadomość = 1 token, niezależnie od długości. Bez internetu Chicken AI rozmawia lokalnie (tryb offline) i nie zabiera tokenów. Chicken AI nie tworzy obrazów ani filmów. Tokeny zdobywasz, grając w gry (monetki → Chicken Shop).';w.append(note);
+  const note=document.createElement('p');note.className='cknote';note.textContent='1 wiadomość = 1 token, niezależnie od długości. Bez internetu lub klucza Gemini Chicken AI rozmawia lokalnie (tryb offline, po pobraniu modelu) i nie zabiera tokenów. Chicken AI nie tworzy obrazów ani filmów. Tokeny zdobywasz, grając w gry (monetki → Chicken Shop).';w.append(note);
   function bl(){bal.innerHTML='';const b=document.createElement('span');b.append(tokenEl(30),S.t+' tokenów');bal.append(b)}
   function add(role,text){const d=document.createElement('div');d.className='ckm '+(role=='user'?'u':'a');d.innerHTML=role=='user'?esc(text).replace(/\n/g,'<br>'):md(text);box.append(d);box.scrollTop=box.scrollHeight;return d}
   function setup(){setBox.innerHTML='';if(PROXY)return;const cfg=(()=>{try{return JSON.parse(localStorage.getItem('ck_ai'))||{}}catch(e){return{}}})();if(cfg.key)return;
-    const d=document.createElement('div');d.className='ckset';d.innerHTML='<b>Podłącz silnik czatu</b><span style="color:var(--mu);font-size:14px">Strona działa na GitHub Pages (bez serwera), więc czat potrzebuje klucza API Gemini. Wygeneruj darmowy w Google AI Studio i wklej go tutaj. Klucz zostaje tylko w tej przeglądarce.</span>';
+    const d=document.createElement('div');d.className='ckset';d.innerHTML='<b>'+(offReady()?'Klucz Gemini (opcjonalny)':'Podłącz silnik czatu')+'</b><span style="color:var(--mu);font-size:14px">Strona działa na GitHub Pages (bez serwera), więc czat potrzebuje klucza API Gemini. Wygeneruj darmowy w Google AI Studio i wklej go tutaj. Klucz zostaje tylko w tej przeglądarce.</span>';
     const i=document.createElement('input');i.type='password';i.placeholder='Klucz API Gemini';const b=document.createElement('button');b.className='bt';b.textContent='Zapisz klucz';b.onclick=()=>{if(i.value.trim()){localStorage.setItem('ck_ai',JSON.stringify({key:i.value.trim()}));setup()}};d.append(i,b);setBox.append(d)}
   /* tryb offline: pobranie modelu raz (przy internecie), potem dziala bez sieci */
   function offUI(){offBox.innerHTML='';const d=document.createElement('div');d.className='ckset';
     if(!navigator.gpu){d.innerHTML='<b>Tryb offline niedostępny</b><span style="color:var(--mu);font-size:14px">Rozmowa bez internetu wymaga przeglądarki z WebGPU (np. aktualny Chrome lub Edge).</span>';offBox.append(d);return}
-    if(offReady()){d.style.borderStyle='solid';d.innerHTML='<b>Tryb offline gotowy ✓</b><span style="color:var(--mu);font-size:14px">Gdy zabraknie internetu, Chicken AI odpowie lokalnie na Twoim komputerze, za darmo (wolniej i prościej niż online).</span>';offBox.append(d);return}
+    if(offReady()){d.style.borderStyle='solid';d.innerHTML='<b>Tryb offline gotowy ✓</b><span style="color:var(--mu);font-size:14px">Bez klucza Gemini lub bez internetu Chicken AI odpowiada lokalnie na Twoim komputerze, za darmo (wolniej i prościej niż online).</span>';offBox.append(d);return}
     d.innerHTML='<b>Tryb offline (opcjonalny)</b><span style="color:var(--mu);font-size:14px">Pobierz model jednorazowo (ok. 1,6 GB, wymaga internetu i chwili cierpliwości). Potem Chicken AI odpowie nawet w trybie samolotowym.</span>';
     const bt=document.createElement('button');bt.className='bt';bt.textContent='Pobierz model offline';const bar=document.createElement('div');bar.className='ckbar';bar.hidden=true;const bi=document.createElement('div');bar.append(bi);const tx=document.createElement('span');tx.style.cssText='font-size:13px;color:var(--mu)';
-    bt.onclick=async()=>{bt.disabled=true;bar.hidden=false;try{await offEngine(p=>{bi.style.width=Math.round((p.progress||0)*100)+'%';tx.textContent=p.text||''});offUI()}catch(e){bt.disabled=false;tx.textContent=e.message=='NOGPU'?'Brak WebGPU w tej przeglądarce.':'Nie udało się pobrać: '+e.message}};
+    bt.onclick=async()=>{bt.disabled=true;bar.hidden=false;try{await offEngine(p=>{bi.style.width=Math.round((p.progress||0)*100)+'%';tx.textContent=p.text||''});offUI();setup()}catch(e){bt.disabled=false;tx.textContent=e.message=='NOGPU'?'Brak WebGPU w tej przeglądarce.':'Nie udało się pobrać: '+e.message}};
     d.append(bt,bar,tx);offBox.append(d)}
   /* limit Gemini: kurczak idzie spac (jak uspieni kurczak w Kurzej Lidze), odlicza, a potem budzi sie z animacja */
   let busy=false,sl=null;
@@ -219,13 +223,13 @@ CHK.pageAI=function(m){m.innerHTML='';const w=document.createElement('div');w.cl
   {const u=+localStorage.getItem('ck_sleep')||0;if(u>Date.now())showSleep(u);else localStorage.removeItem('ck_sleep')}
   async function send(){const text=ta.value.trim();if(!text||busy)return;ta.value='';const ub=add('user',text);
     if(IMGRE.test(text)){const d=add('model','');d.innerHTML='Ja jestem tylko chatbotem i nie wygeneruję obrazów, zdjęć ani filmów 🐔<br>Do tego służy <a href="'+aiLink()+'"><b>aplikacja Chicken AI</b></a>: jeśli masz kartę graficzną NVIDIA z co najmniej 6 GB pamięci, wygeneruje je lokalnie na Twoim komputerze. Tutaj nic za to nie płacisz.';hist.push({role:'user',text},{role:'model',text:'(odesłano do aplikacji Chicken AI)'});sessionStorage.setItem('ck_chat',JSON.stringify(hist.slice(-30)));return}
-    if(S.t<1&&navigator.onLine!==false){ub.remove();ta.value=text;add('model','').innerHTML='Nie masz już tokenów 😢 Zagraj w gry, żeby zdobyć monetki, i wymień je na tokeny w <a href="#sklep"><b>Chicken Shop</b></a>.';return}
+    if(S.t<1&&navigator.onLine!==false&&!(offReady()&&!hasGemini())){ub.remove();ta.value=text;add('model','').innerHTML='Nie masz już tokenów 😢 Zagraj w gry, żeby zdobyć monetki, i wymień je na tokeny w <a href="#sklep"><b>Chicken Shop</b></a>.';return}
     busy=true;go.disabled=true;const wait=add('model','Chicken AI pisze…');
     try{const msgs=[...hist.slice(-12),{role:'user',text}];const r=await ask(msgs,p=>{wait.textContent='Ładuję model offline… '+Math.round((p.progress||0)*100)+'%'});const out=r.text;
       if(!r.offline)CHK.spendTokens(1);
       wait.innerHTML=md(out)+(r.offline?'<div style="font-size:12px;opacity:.6;margin-top:6px">tryb offline · bez kosztu tokenów</div>':'');hist.push({role:'user',text},{role:'model',text:out});sessionStorage.setItem('ck_chat',JSON.stringify(hist.slice(-30)))}
     catch(e){if(e.message=='LIMIT'){wait.remove();ub.remove();ta.value=text;const u=Date.now()+e.wait*1000;localStorage.setItem('ck_sleep',u);busy=false;showSleep(u);box.scrollTop=box.scrollHeight;return}
-      wait.innerHTML=e.message=='NOKEY'?'Najpierw wklej klucz Gemini powyżej.':e.message=='OFFNOMODEL'?'Jesteś offline, a model offline nie jest jeszcze pobrany. Połącz się z internetem i kliknij „Pobierz model offline” u góry.':e.message=='NONET'?'Brak połączenia z internetem. Pobierz model offline (u góry), żeby rozmawiać bez sieci.':e.message=='NOGPU'?'Ta przeglądarka nie obsługuje trybu offline (brak WebGPU).':'Nie udało się: '+esc(e.message)+' (token nie został pobrany).'}
+      wait.innerHTML=e.message=='NOKEY'?'Wklej klucz Gemini powyżej albo kliknij „Pobierz model offline”, żeby rozmawiać bez klucza.':e.message=='OFFNOMODEL'?'Jesteś offline, a model offline nie jest jeszcze pobrany. Połącz się z internetem i kliknij „Pobierz model offline” u góry.':e.message=='NONET'?'Brak połączenia z internetem. Pobierz model offline (u góry), żeby rozmawiać bez sieci.':e.message=='NOGPU'?'Ta przeglądarka nie obsługuje trybu offline (brak WebGPU).':'Nie udało się: '+esc(e.message)+' (token nie został pobrany).'}
     busy=false;go.disabled=false;box.scrollTop=box.scrollHeight;ta.focus()}
   go.onclick=send;ta.onkeydown=e=>{if(e.key=='Enter'&&!e.shiftKey){e.preventDefault();send()}}};
 })();
