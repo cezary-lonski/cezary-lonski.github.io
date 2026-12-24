@@ -41,7 +41,7 @@ function guard(){const raw=lget(KEY),good=mirrored();if(good&&raw===good||!good&
   if(odd!==raw){odd=raw;setTimeout(guard,400);return}odd=null;load();pill();ls.forEach(f=>f())}
 function police(){if(!S.arr||!window.POLICJA||window.top!==window)return;
   if(document.readyState=='loading'){document.addEventListener('DOMContentLoaded',police,{once:true});return}
-  POLICJA.arrest({...S.arr,fine:FINE,llm:offReady()&&navigator.gpu?judge:null},fine=>{delete S.arr;S.fine=Math.min(FINE,(S.fine||0)+fine);save()})}
+  POLICJA.arrest({...S.arr,fine:FINE,llm:offReady()&&navigator.gpu?judge:null},fine=>{delete S.arr;if(fine)S.fine=Math.min(FINE,(S.fine||0)+fine);else{S.fine=0;S.k=0}save()})}
 async function judge(msgs,system){const e=await offEngine();const r=await e.chat.completions.create({messages:[{role:'system',content:system},...msgs],temperature:.6,max_tokens:140});return((r.choices[0]||{}).message||{}).content||''}
 function save(){write();pill();ls.forEach(f=>f())}
 const ls=[];load();
