@@ -67,6 +67,12 @@ async function arrest(info,done){if(busy)return;busy=true;
 /* czy odpowiedz to jakies wytlumaczenie (decyduje kod, nie model) */
 const explains=t=>{const s=t.trim().toLowerCase();if(s.endsWith('?'))return false;if(/^(bo|poniewa[żz]|[żz]eby|chcia[łl]|dla |z nud)/.test(s)&&s.length>=5)return true;return s.length>=12&&/\p{L}{2,}\s+\p{L}{2,}/u.test(s)};
 const PUSH=['Nie zmieniaj tematu. Dlaczego ruszałeś monetki?','Mam całą noc i worek ziarna. Czekam na powód.','To nie jest odpowiedź. Po co to zrobiłeś?','Kto milczy, ten siedzi. Słucham: dlaczego?'];
+/* werdykt po zeznaniu jest ulozony z gory: maly model odpowiadal od rzeczy */
+const verdict=t=>{const s=t.toLowerCase();
+  if(/test|operator|admin|w[łl]a[śs]ciciel|sprawdza/.test(s))return'Testujesz, mówisz? Test zaliczony: policja działa. Ale przepis jest jeden dla wszystkich, właściciela kurnika też. Wypisuję mandat.';
+  if(/kupi|kupn|plan pro|token|sklep/.test(s))return'Chciałeś kupować na skróty. W tym kurniku na monetki trzeba zarobić w grach. Wypisuję mandat.';
+  if(/nud|zabaw|[żz]art|ciekaw|zobaczy/.test(s))return'Z ciekawości albo dla zabawy? Przyjąłem, ale monetek z powietrza nie ma. Wypisuję mandat.';
+  return'Zeznanie przyjęte do akt. Żaden powód nie pozwala dopisywać sobie monetek. Wypisuję mandat.'};
 function interrogate(root,info,done){
   const room=el('div','room','<div class="cop2">'+HEN+'</div><h3>Przesłuchanie · Komisarz WEB:LM</h3><div class="log"></div>'),log=room.querySelector('.log');
   const form=el('form'),inp=el('input'),btn=el('button');inp.placeholder='Twoje zeznanie…';inp.maxLength=300;inp.setAttribute('aria-label','Twoje zeznanie');btn.textContent='Zeznaję';form.append(inp,btn);room.append(form);root.style.cursor='auto';root.append(room);
@@ -85,7 +91,7 @@ function interrogate(root,info,done){
     try{const t=(await Promise.race([info.llm(hist.slice(-9),system),wait(45000).then(()=>'')])).trim();d.remove();return t||fallback}catch(e){d.remove();return fallback}}
   form.onsubmit=async e=>{e.preventDefault();const t=inp.value.trim();if(!t||btn.disabled)return;inp.value='';btn.disabled=true;say(t,true);
     const ok=explains(t);hist.push({role:'user',content:t+(ok?'\n[System: zatrzymany podał powód. Skomentuj go krótko i ogłoś, że wypisujesz mandat.]':'\n[System: to nie jest wytłumaczenie. Dopytaj, dlaczego to zrobił.]')});
-    const out=await reply(ok?'Aha. Takie tłumaczenie słyszałem już od niejednego koguta. Wypisuję mandat.':PUSH[n++%PUSH.length]);
+    const out=ok?verdict(t):await reply(PUSH[n++%PUSH.length]);
     hist.push({role:'assistant',content:out});say(out);
     if(!ok){btn.disabled=false;inp.focus();return}
     say('MANDAT: '+info.fine+' monetek. Dopóki go nie spłacisz, każda wygrana idzie na mandat.');
