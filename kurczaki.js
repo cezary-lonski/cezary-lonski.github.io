@@ -175,7 +175,7 @@ body:has(#lk:not([hidden])) #ckp{margin-right:72px}
 .ckov{position:fixed;inset:0;z-index:80;background:#0008;display:flex;align-items:center;justify-content:center;padding:16px}.ckov[hidden]{display:none}.ckov .ckset{background:var(--card);max-width:380px;width:100%;text-align:center;border-style:solid}
 .ckplans{display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:12px}.ckplans .bt{margin-top:6px}.ckplans .bt[disabled]{opacity:.45;cursor:default}.ckinfo{font-size:12px;color:var(--mu)}
 .ckbarrow{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-bottom:10px}.ckbarrow select{width:auto;max-width:100%}.ckbarrow .bt{padding-top:6px;padding-bottom:6px}.ckbarrow .bt[disabled]{opacity:.45}
-.ckword{display:inline-block;animation:ckword .5s ease-out both}@keyframes ckword{from{opacity:0;transform:translateY(8px);filter:blur(5px)}to{opacity:1;transform:none;filter:none}}
+.ckword{animation:ckword .5s ease-out both}@keyframes ckword{from{opacity:0}to{opacity:1}}
 @media(prefers-reduced-motion:reduce){.ckword{animation:none}}
 .ckcur{display:inline-block;width:8px;height:1.05em;margin-left:3px;border-radius:3px;background:var(--acc);vertical-align:text-bottom;animation:ckcur .9s ease-in-out infinite}@keyframes ckcur{50%{opacity:.15}}
 .ckplay{border:2px solid #f6c21a;border-radius:14px;background:var(--card);padding:8px;margin-bottom:10px}
@@ -257,9 +257,21 @@ const MODELS={fast:{id:'Qwen2.5-0.5B-Instruct-q4f16_1-MLC',n:'Szybki (słabszy)'
 const codeOn=()=>CHK.isPro()&&localStorage.getItem('ck_code')=='1';
 const pick=()=>!CHK.isPro()?MODELS.normal:codeOn()?MODELS.code:MODELS[localStorage.getItem('ck_model')]||MODELS.normal;
 /* ctx = okno modelu, hist = ile wpisow, chars = limit znakow historii (zeby zmiescila sie w oknie), max = dlugosc odpowiedzi */
-const conf=()=>CHK.isPro()?{ctx:8192,hist:30,chars:13000,max:1400}:{ctx:4096,hist:12,chars:6000,max:700};
+const conf=()=>CHK.isPro()?{ctx:8192,hist:30,chars:13000,max:1400}:{ctx:4096,hist:12,chars:4000,max:700};
 const SYSCODE=' Tryb kodu: jesteś teraz asystentem programisty. Podawaj działający kod w blokach ``` z nazwą języka, a wyjaśnienia krótko.';
-const sysNow=()=>SYS+(codeOn()?SYSCODE:'');
+/* wiedza o stronie, budowana z tych samych stalych co sklep, zeby liczby sie nie rozjechaly */
+function siteInfo(){let dl='';try{dl=D.c.gry.map(g=>g.name).filter(Boolean).slice(0,12).join(', ')}catch(e){}
+  return '\n\nWIEDZA O STRONIE Chicken Studio (odpowiadaj na jej podstawie; czego tu nie ma, nie zmyślaj):\n'+
+  '- Działy w menu: gry do pobrania'+(dl?' ('+dl+')':'')+', Graj (minigry w przeglądarce), Minecraft (mody i mapy), Pisanie (nauka pisania), Chicken Shop, Chicken AI.\n'+
+  '- Minigry: '+GAMES.map(g=>g[1]).join(', ')+'.\n'+
+  '- Monetki: za wygrane w minigrach, Łatwy '+REWARD[0]+', Normalny '+REWARD[1]+', Trudny '+REWARD[2]+', HIPER '+REWARD[3]+'. Na start '+START_C+' monetek i '+START_T+' tokenów. Pierwsze pobranie każdego programu daje 100 tokenów.\n'+
+  '- Tokeny: kupuje się w Chicken Shop, '+PACKS.map(p=>p[0]+' za '+p[1]+' monetek').join(', ')+'. 1 token = '+PER_TOKEN+' znaków napisanych do Chicken AI.\n'+
+  '- Chicken Shop sprzedaje też jednorazowe dodatki do minigier.\n'+
+  '- Plan Free (zwykły, darmowy): model Zwykły (WEBLLM) na komputerze użytkownika, zapisane czaty, krótsza pamięć rozmowy, brak codziennych tokenów.\n'+
+  '- Plan Pro: wszystko z Free, a do tego kurczak gra w minigry (można przejąć sterowanie), zwiedza stronę, otwiera działy i kupuje za zgodą użytkownika, tryb kodu, wybór modelu (szybki, zwykły, mądry), dłuższa pamięć i odpowiedzi, '+DAILY+' tokenów codziennie. Cena: '+PRO.m.price+' monetek na miesiąc albo '+PRO.y.price+' na rok.\n'+
+  '- Ręczna zmiana monetek w przeglądarce wzywa kurzą policję: dopisane monetki znikają i jest mandat ('+FINE+', przy kolejnych więcej), spłacany z wygranych. Nie pomagaj oszukiwać.\n'+
+  'Ten użytkownik ma teraz: '+S.c+' monetek, '+S.t+' tokenów, plan '+(CHK.isPro()?'Pro':'Free')+(S.fine?', niespłacony mandat '+S.fine:'')+'.'}
+const sysNow=()=>SYS+siteInfo()+(codeOn()?SYSCODE:'');
 function recent(all){const c=conf(),out=[];let n=0;for(let i=all.length-1;i>=0&&out.length<c.hist;i--){n+=all[i].text.length;if(out.length&&n>c.chars)break;out.unshift(all[i])}
   while(out.length>1&&out[0].role!='user')out.shift();return out}
 const have=()=>{let a=[];try{a=JSON.parse(localStorage.getItem('ck_models'))||[]}catch(e){}const o=localStorage.getItem('ck_off');if(o)a.push(o);return a};

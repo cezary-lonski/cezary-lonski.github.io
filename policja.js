@@ -32,8 +32,8 @@ const css=document.createElement('style');css.textContent=`
 #polm{position:fixed;left:10px;top:62px;z-index:1200;display:flex;gap:6px;align-items:center;background:#c81e1e;color:#fff;border:3px solid #fff;border-radius:14px;padding:6px 12px;font:900 15px var(--F,sans-serif);box-shadow:0 4px 14px #0006}
 #polm.hit{animation:polhit .4s}@keyframes polhit{50%{transform:scale(1.25)}}
 .polc{position:fixed;z-index:1300;width:22px;height:22px;border-radius:50%;background:radial-gradient(circle at 35% 30%,#fff0a0,#f6c21a 55%,#b87800);border:2px solid #7a4d00;pointer-events:none;transition:left .9s cubic-bezier(.4,0,.6,1),top .9s cubic-bezier(.5,-.4,.7,1)}
-#pol .log span{display:inline-block;animation:polword .6s ease-out both}
-@keyframes polword{from{opacity:0;transform:translateY(8px);filter:blur(5px)}to{opacity:1;transform:none;filter:none}}
+#pol .log span{animation:polword .5s ease-out both}
+@keyframes polword{from{opacity:0}to{opacity:1}}
 @media(prefers-reduced-motion:reduce){#pol .log span,#pol .red,#pol .l1,#pol .l2,#pol .cop{animation:none}}
 `;document.head.appendChild(css);
 
