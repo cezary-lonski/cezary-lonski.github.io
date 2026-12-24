@@ -42,6 +42,8 @@ function save(){const raw=lget(KEY),good=mirrored();if(good&&raw!==good){load();
 const ls=[];load();
 addEventListener('storage',e=>{if(e.key==KEY){load();pill();ls.forEach(f=>f());police()}});
 setInterval(guard,1000);
+/* policje dolacza ten plik, nie index.html: zapis z edytora strony (?edit) nie moze jej zgubic */
+if(!window.POLICJA){const p=document.createElement('script');p.src=(document.currentScript.src||'kurczaki.js').replace(/kurczaki\.js.*$/,'policja.js');p.onload=()=>{pill();police()};document.head.append(p)}
 
 /* ---------- sklep: dodatki do gier ---------- */
 const GAMES=[['lis','Walnij lisa'],['proca','Kurczak strzelec'],['ucieczka','Ucieczka przed lisem'],['liga','Kurza Liga'],['waz','Ziarenko po ziarenku'],['kurnik','Obrona kurnika'],['football','Chicken Football'],['pingpong','Chicken Ping Pong']];
