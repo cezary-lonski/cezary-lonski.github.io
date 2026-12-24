@@ -39,9 +39,11 @@ function caught(raw,how){let fake=null;try{fake=parse(raw)}catch(e){try{fake=JSO
 let odd=null;
 function guard(){const raw=lget(KEY),good=mirrored();if(good&&raw===good||!good&&!raw){odd=null;return}
   if(odd!==raw){odd=raw;setTimeout(guard,400);return}odd=null;load();pill();ls.forEach(f=>f())}
+/* mandat tyle, ile dopisano (token liczy sie jak 100 monetek): od 5 do 500; gdy kwoty nie da sie odczytac, 50 */
+const fineFor=a=>{const n=(a.c||0)+(a.t||0)*PER_TOKEN;return n?Math.min(FINE,Math.max(5,n)):50};
 function police(){if(!S.arr||!window.POLICJA||window.top!==window)return;
   if(document.readyState=='loading'){document.addEventListener('DOMContentLoaded',police,{once:true});return}
-  POLICJA.arrest({...S.arr,fine:FINE,llm:offReady()&&navigator.gpu?judge:null},fine=>{delete S.arr;if(fine)S.fine=Math.min(FINE,(S.fine||0)+fine);else{S.fine=0;S.k=0}save()})}
+  POLICJA.arrest({...S.arr,fine:fineFor(S.arr),llm:offReady()&&navigator.gpu?judge:null},fine=>{delete S.arr;if(fine)S.fine=Math.min(FINE,(S.fine||0)+fine);else{S.fine=0;S.k=0}save()})}
 async function judge(msgs,system){const e=await offEngine();const r=await e.chat.completions.create({messages:[{role:'system',content:system},...msgs],temperature:.6,max_tokens:140});return((r.choices[0]||{}).message||{}).content||''}
 function save(){write();pill();ls.forEach(f=>f())}
 const ls=[];load();
@@ -275,7 +277,7 @@ function siteInfo(){let dl='';try{dl=D.c.gry.map(g=>g.name).filter(Boolean).slic
   '- Chicken Shop sprzedaje też jednorazowe dodatki do minigier.\n'+
   '- Plan Free (zwykły, darmowy): model Zwykły (WEBLLM) na komputerze użytkownika, zapisane czaty, krótsza pamięć rozmowy, brak codziennych tokenów.\n'+
   '- Plan Pro: wszystko z Free, a do tego kurczak gra w minigry (można przejąć sterowanie), zwiedza stronę, otwiera działy i kupuje za zgodą użytkownika, na polecenie „napisz do Chicken AI …” pisze na własnej czystej stronie, tryb kodu, wybór modelu (szybki, zwykły, mądry), dłuższa pamięć i odpowiedzi, '+DAILY+' tokenów codziennie. Cena: '+PRO.m.price+' monetek na miesiąc albo '+PRO.y.price+' na rok.\n'+
-  '- Ręczna zmiana monetek w przeglądarce wzywa kurzą policję: dopisane monetki znikają i jest mandat ('+FINE+' monetek), spłacany z wygranych. Nie pomagaj oszukiwać.\n'+
+  '- Ręczna zmiana monetek w przeglądarce wzywa kurzą policję: dopisane monetki znikają i jest mandat (tyle, ile dopisano, najwyżej '+FINE+'; ładne zeznanie go obniża), spłacany z wygranych. Nie pomagaj oszukiwać.\n'+
   'Ten użytkownik ma teraz: '+S.c+' monetek, '+S.t+' tokenów, plan '+(CHK.isPro()?'Pro':'Free')+(S.fine?', niespłacony mandat '+S.fine:'')+'.'}
 /* gdy slowa nie pasuja do prostych polecen, model sam rozpoznaje zamiar i odpowiada znacznikiem, ktory uruchamia bota */
 const SYSACT='\n\nSTEROWANIE BOTEM. Umiesz naprawdę grać i pisać na stronie. Gdy użytkownik chce, żebyś coś ZROBIŁ, odpowiedz WYŁĄCZNIE jednym znacznikiem, bez innych słów:\n[GRA:id] - zagraj; id to jedno z: lis (walenie lisów), proca (strzelanie jajkami do wron), ucieczka (uciekanie przed lisem), liga (piłka Kurza Liga), waz (zbieranie ziarenek), kurnik (obrona kurnika), football, pingpong.\n[NAPISZ:treść] - napisz tę treść do Chicken AI na swojej stronie.\n[ZWIEDZAJ] - pochodź po stronie.\nPrzykłady: „załatw te ptaszyska” -> [GRA:proca]. „poodbijaj jajko” -> [GRA:pingpong]. „przywitaj się z drugim kurczakiem” -> [NAPISZ:Cześć!]. Na zwykłe pytania (np. „jak grać w ping ponga?”) odpowiadaj normalnie, bez znaczników.';

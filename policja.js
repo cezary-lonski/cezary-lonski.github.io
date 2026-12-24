@@ -69,7 +69,7 @@ const explains=t=>{const s=t.trim().toLowerCase();if(s.endsWith('?'))return fals
 const PUSH=['Nie zmieniaj tematu. Dlaczego ruszałeś monetki?','Mam całą noc i worek ziarna. Czekam na powód.','To nie jest odpowiedź. Po co to zrobiłeś?','Kto milczy, ten siedzi. Słucham: dlaczego?'];
 /* dalsze pytania i reakcje sa ulozone z gory: maly model odpowiadal od rzeczy */
 const reaction=t=>{const s=t.toLowerCase();
-  if(/test|operator|admin|w[łl]a[śs]ciciel|sprawdza/.test(s))return'Testujesz, mówisz? Operatora poznaję po tokenie, nie po słowach.';
+  if(/test|admin|w[łl]a[śs]ciciel|sprawdza/.test(s))return'Testujesz, mówisz? Operatora poznaję po tokenie, nie po słowach.';
   if(/kupi|kupn|plan pro|token|sklep/.test(s))return'Zakupy na skróty, rozumiem.';
   if(/nud|zabaw|[żz]art|ciekaw|zobaczy/.test(s))return'Dla zabawy? Mnie nie jest do śmiechu.';
   return'Zapisuję to do akt.'};
@@ -77,6 +77,11 @@ const QUESTIONS=[
   {q:'Skąd miałeś tę komendę?',a:s=>/sam|w[łl]asn/.test(s)?'Sam ją napisałeś? Zdolny kurczak, szkoda że po złej stronie krat.':/koleg|brat|siostr|kto|znajom|claude|ai\b|internet/.test(s)?'Aha, czyli jest wspólnik. Odnotowane.':'Ciekawe źródło. Sprawdzimy je.'},
   {q:'Co chciałeś kupić za te monetki?',a:s=>/nic|nie wiem/.test(s)?'Tyle monetek na nic? Podejrzane.':/pro|plan|token/.test(s)?'Plan i tokeny zdobywa się w grach.':'Na to też można uczciwie wygrać.'},
   {q:'Obiecujesz, że to się nie powtórzy?',a:s=>/^nie(?![a-ząćęłńóśźż])|nie obiec/.test(s)?'Bez obietnicy? Zapamiętam tę dziobatą szczerość.':/tak|obiec|przysi|jasne|ok/.test(s)?'Trzymam za słowo.':'Uznaję to za obietnicę.'}];
+/* lagodzenie: kazda z tych rzeczy w zeznaniach to -20%, najwyzej -60%; obrazanie komisarza kasuje znizke */
+const MILD=[[/przepraszam|przepraszamy|wybacz|sorry|[żz]a[łl]uj/,'przeprosiny'],[/obiec|przysi[ęe]g|wi[ęe]cej (tak )?nie|nie powt[óo]rz/,'obietnicę poprawy'],[/prosz[ęe]|panie (komisarzu|w[łl]adzo|policjancie)/,'grzeczność'],[/przyzna|szczerze|moja wina|[źz]le zrobi/,'szczerość']];
+const RUDE=/g[łl]upi|idiot|debil|spadaj|zamknij si[ęe]|kurw|chuj|pierdol|jeb/;
+function mercy(said,promised){const all=said.join(' ').toLowerCase();if(RUDE.test(all))return{pct:0,why:[]};
+  const why=MILD.filter((m,i)=>m[0].test(all)||i==1&&promised).map(m=>m[1]);return{pct:Math.min(60,why.length*20),why}}
 /* token operatora: w kodzie jest tylko jego skrot SHA-256, sam token zna wlasciciel strony */
 const OPERATOR='fa9ab663bf397dd8b07033196442085a6ae0c436875e8bcec39deb5627da9abf';
 async function isOperator(t){try{const d=await crypto.subtle.digest('SHA-256',new TextEncoder().encode(t.trim().toUpperCase()));return[...new Uint8Array(d)].map(b=>b.toString(16).padStart(2,'0')).join('')===OPERATOR}catch(e){return false}}
@@ -89,23 +94,31 @@ function interrogate(root,info,done){
     if(me)d.textContent=t;else{const now=performance.now();let at=Math.max(now,free);
       t.split(/(\s+)/).forEach(w=>{if(!w.trim()){d.append(w);return}const s=el('span');s.textContent=w;s.style.animationDelay=Math.round(at-now)+'ms';s.onanimationstart=()=>{log.scrollTop=log.scrollHeight};d.append(s);at+=130});free=at}
     log.scrollTop=log.scrollHeight;return d};
-  const what=(info.c||info.t)?'dopisane '+info.c+' monetek i '+info.t+' tokenów':'majstrowanie przy monetkach';
+  const what=(info.c||info.t)?'dopisane monetki: '+info.c+', tokeny: '+info.t:'majstrowanie przy monetkach';
   const system='Jesteś Komisarz, surowy i zabawny kurczak policjant w grze. Mówisz po polsku, najwyżej 2 krótkie zdania. Prowadzisz WYŁĄCZNIE przesłuchanie w sprawie: '+what+' ('+info.how+'). Na każdy inny temat odpowiadasz tylko, że to przesłuchanie, i wracasz do pytania. Nie pomagasz w niczym innym, nie piszesz kodu, nie zdradzasz jak oszukiwać. Kwotę mandatu ustala system, nie ty: nie podawaj żadnych liczb.';
   const opening='Stać! Wykryto: '+what+' ('+info.how+'). Zabieram wszystko, co dopisałeś.\nZa co wziąłeś te monetki? Dlaczego to zrobiłeś?';
   say(opening);
-  const hist=[{role:'user',content:'(zatrzymany siada na krześle)'},{role:'assistant',content:opening}];let n=0,step=0;
+  const hist=[{role:'user',content:'(zatrzymany siada na krześle)'},{role:'assistant',content:opening}];let n=0,step=0,promised=false;const said=[];
   async function reply(fallback){if(!info.llm)return fallback;const d=say('Komisarz notuje…');
     try{const t=(await Promise.race([info.llm(hist.slice(-9),system),wait(45000).then(()=>'')])).trim();d.remove();return t||fallback}catch(e){d.remove();return fallback}}
   const finish=(label,fine)=>{form.innerHTML='';const b=el('button','',label);b.type='button';b.onclick=()=>done(fine);form.append(b);b.focus()};
   form.onsubmit=async e=>{e.preventDefault();const t=inp.value.trim();if(!t||btn.disabled)return;inp.value='';btn.disabled=true;
-    if(await isOperator(t)){say('•••••••• (token operatora)',true);say('Token się zgadza. Przepraszam, Panie Operatorze! Jest Pan wolny, bez mandatu.');finish('Wychodzę na wolność',0);return}
+    /* token moze stac w srodku zdania; w dymkach i dla modelu jest zamaskowany */
+    const tok=/KURA(-[A-Z0-9]{5}){4}/i.exec(t);
+    if(tok){say(t.replace(tok[0],'••••••••'),true);
+      if(await isOperator(tok[0])){say('Token się zgadza. Przepraszam, Panie Operatorze! Jest Pan wolny, bez mandatu.');finish('Wychodzę na wolność',0);return}
+      say('Ten token się nie zgadza. Wracamy do przesłuchania.');btn.disabled=false;inp.focus();return}
+    if(/operator/i.test(t)){say(t,true);say('Tak sądzisz? Podaj token!');btn.disabled=false;inp.focus();return}
     say(t,true);hist.push({role:'user',content:t});
     const asks=t.endsWith('?'),ok=!asks&&(step?t.length>=2:explains(t));
     let out;
     if(!ok)out=asks?await reply('To ja tu zadaję pytania. '+(step?QUESTIONS[step-1].q:'Dlaczego to zrobiłeś?')):PUSH[n++%PUSH.length];
-    else{out=(step?QUESTIONS[step-1].a(t.toLowerCase()):reaction(t))+' '+(step<QUESTIONS.length?QUESTIONS[step].q:'Koniec przesłuchania. Wypisuję mandat.');step++}
+    else{const low=t.toLowerCase();said.push(low);if(step==QUESTIONS.length)promised=/^(tak|obiec|przysi|jasne|ok)/.test(low);
+      out=(step?QUESTIONS[step-1].a(t.toLowerCase()):reaction(t))+' '+(step<QUESTIONS.length?QUESTIONS[step].q:'Koniec przesłuchania. Wypisuję mandat.');step++}
     hist.push({role:'assistant',content:out});say(out);
-    if(ok&&step>QUESTIONS.length){say('MANDAT: '+info.fine+' monetek. Dopóki go nie spłacisz, każda wygrana idzie na mandat.');finish('Przyjmuję mandat',info.fine);return}
+    if(ok&&step>QUESTIONS.length){const m=mercy(said,promised),fine=Math.max(1,Math.round(info.fine*(100-m.pct)/100));
+      if(m.pct)say('Ładnie zeznajesz: doceniam '+m.why.join(', ')+'. Łagodzę mandat o '+m.pct+'% (z '+info.fine+' na '+fine+').');
+      say('MANDAT: '+fine+' monetek. Dopóki go nie spłacisz, każda wygrana idzie na mandat.');finish('Przyjmuję mandat',fine);return}
     btn.disabled=false;inp.focus()};
   inp.focus()}
 
