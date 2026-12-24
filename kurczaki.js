@@ -16,6 +16,9 @@ const h53=s=>{let a=0xdeadbeef,b=0x41c6ce57;for(let i=0;i<s.length;i++){const c=
   return(4294967296*(2097151&b)+(a>>>0)).toString(36)};
 const b64=s=>btoa(unescape(encodeURIComponent(s))),unb64=s=>decodeURIComponent(escape(atob(s)));
 const START_T=50,START_C=100,PER_TOKEN=100;
+/* monetki wygrane przez kurczaka (bota) kosztuja: 1 token za kazde 10 monetek, zeby nie dalo sie ich nabic przez noc */
+const BOT_COINS=10;
+let poor=0;
 const NEW=()=>({c:START_C,t:START_T,own:{},dl:{},w:{},n:0,ch:0,v:2});
 let S=NEW();
 /* lustro: kopia ostatniego zapisu zrobionego przez gre. Saldo inne niz w lustrze = ktos zmienil je recznie (komenda) */
@@ -100,9 +103,11 @@ const CHK={
   coinEl,tokenEl,
   /* nagroda za wygrana: tier 0..3, zabezpieczenie przed spamem (min. 20 s miedzy nagrodami w tej samej grze) */
   /* from = prog juz wyplacony w tej rozgrywce (-1 lub brak = nic): wtedy doplaca tylko roznice */
-  win(game,tier,label,from){tier=Math.max(0,Math.min(3,tier|0));const up=from>=0,now=Date.now();S.w=S.w||{};if(!up&&S.w[game]&&now-S.w[game]<20000)return 0;S.w[game]=now;
+  win(game,tier,label,from){tier=Math.max(0,Math.min(3,tier|0));const up=from>=0,now=Date.now();S.w=S.w||{};
+    const bot=!!(window.CKCTL&&window.CKCTL.bot),cost=bot?Math.ceil((REWARD[tier]-(up?REWARD[from]:0))/BOT_COINS):0;
+    if(cost>S.t){if(now-poor>8000){poor=now;toast('Za mało tokenów','Kurczak potrzebuje '+cost+', żeby zarobić te monetki')}return 0}if(!up&&S.w[game]&&now-S.w[game]<20000)return 0;S.w[game]=now;
     if(!GAMES.some(g=>g[0]===game)){caught(lget(KEY)||'','wywołanie CHK.win z konsoli');return 0}
-    const v=REWARD[tier]-(up?REWARD[from]:0),pay=Math.min(v,S.fine||0);if(pay)S.fine-=pay;S.c+=v-pay;save();
+    const v=REWARD[tier]-(up?REWARD[from]:0),pay=Math.min(v,S.fine||0);if(pay)S.fine-=pay;S.c+=v-pay;S.t-=cost;save();if(cost)toast('−'+cost+' tokenów','Praca kurczaka');
     if(pay&&window.POLICJA){POLICJA.pay(pay);toast('−'+pay+' monetek na mandat',S.fine?'Zostało '+S.fine:'Mandat spłacony!')}
     if(v>pay)toast('+'+(v-pay)+' monetek',(label||'Wygrana')+' · '+TIERN[tier]);return v},
   get fine(){return S.fine||0},
@@ -276,6 +281,7 @@ function siteInfo(){let dl='';try{dl=D.c.gry.map(g=>g.name).filter(Boolean).slic
   '- Minigry (grają w przeglądarce): '+((window.GRY||[]).map(g=>g.name+' - '+String(g.desc||'').split(/(?<=[.!?])\s/)[0].slice(0,110)).join(' | ')||GAMES.map(g=>g[1]).join(', '))+'\n'+
   '- Monetki: za wygrane w minigrach, Łatwy '+REWARD[0]+', Normalny '+REWARD[1]+', Trudny '+REWARD[2]+', HIPER '+REWARD[3]+'. Na start '+START_C+' monetek i '+START_T+' tokenów. Pierwsze pobranie każdego programu daje 100 tokenów.\n'+
   '- Tokeny: kupuje się w Chicken Shop, '+PACKS.map(p=>p[0]+' za '+p[1]+' monetek').join(', ')+'. 1 token = '+PER_TOKEN+' znaków napisanych do Chicken AI.\n'+
+  '- Kurczak (plan Pro) może zarabiać monetki na polecenie, np. „zdobądź 100 monet”; kosztuje to 1 token za każde '+BOT_COINS+' monetek.\n'+
   '- Chicken Shop sprzedaje też jednorazowe dodatki do minigier.\n'+
   '- Plan Free (zwykły, darmowy): model Zwykły (WEBLLM) na komputerze użytkownika, zapisane czaty, krótsza pamięć rozmowy, brak codziennych tokenów.\n'+
   '- Plan Pro: wszystko z Free, a do tego kurczak gra w minigry (można przejąć sterowanie), zwiedza stronę, otwiera działy i kupuje za zgodą użytkownika, na polecenie „napisz do Chicken AI …” pisze na własnej czystej stronie, tryb kodu, wybór modelu (szybki, zwykły, mądry), dłuższa pamięć i odpowiedzi, '+DAILY+' tokenów codziennie. Cena: '+PRO.m.price+' monetek na miesiąc albo '+PRO.y.price+' na rok.\n'+
@@ -388,7 +394,7 @@ CHK.pageAI=function(m){m.innerHTML='';
   /* podglad: ta sama gra co na stronie, sterowana przez kurczaka; mozna przejac i oddac sterowanie */
   function play(id,color){const gm=(window.GRY||[]).find(x=>x.id==id);if(!gm)return false;closePlay();playBox.innerHTML='';
     const d=document.createElement('div');d.className='ckplay';d.id='ckplay';const bar=document.createElement('div');bar.className='ckbarrow';const name=document.createElement('b');
-    const ctl={bot:true,color},stage=document.createElement('div');stage.className='stage';const gbox=document.createElement('div'),shield=document.createElement('div');shield.className='lock';stage.append(gbox,shield);
+    const ctl=window.CKCTL={bot:true,color},stage=document.createElement('div');stage.className='stage';const gbox=document.createElement('div'),shield=document.createElement('div');shield.className='lock';stage.append(gbox,shield);
     const label=()=>{name.textContent=gm.name+' · '+(ctl.bot?'gra kurczak 🐔':'grasz Ty');take.textContent=ctl.bot?'Przejmij kontrolę':'Oddaj kontrolę';shield.hidden=!ctl.bot};
     const mkb=(t,cls,on)=>{const b=document.createElement('button');b.className=cls;b.textContent=t;b.onclick=on;return b};
     const take=mkb('','bt',()=>{ctl.bot=!ctl.bot;take.blur();label();const cv=gbox.querySelector('canvas');if(!ctl.bot&&cv)cv.focus({preventScroll:true})});
@@ -396,10 +402,12 @@ CHK.pageAI=function(m){m.innerHTML='';
       big.textContent=on?'Pomniejsz':'Powiększ';big.blur()});
     bar.append(name,take,big,mkb('Zamknij','bt w',closePlay));d.append(bar,stage);playBox.append(d);label();gm.run(gbox,ctl);d.scrollIntoView({block:'nearest'});return true}
   /* zarabianie: licza sie monetki na koncie i te, ktore poszly na mandat */
-  function earn(goal,id){if(!play(id))return false;const box0=document.getElementById('ckplay');let c=CHK.coins,f=CHK.fine,got=0;
-    const iv=setInterval(()=>{const up=CHK.coins-c,paid=f-CHK.fine;c=CHK.coins;f=CHK.fine;got+=Math.max(0,up)+Math.max(0,paid);
+  function earn(goal,id){if(!play(id))return false;let box0=document.getElementById('ckplay'),c=CHK.coins,f=CHK.fine,got=0,last=Date.now();
+    const iv=setInterval(()=>{const up=CHK.coins-c,paid=f-CHK.fine,add1=Math.max(0,up)+Math.max(0,paid);c=CHK.coins;f=CHK.fine;got+=add1;if(add1)last=Date.now();
       if(!box0.isConnected){clearInterval(iv);return}
-      if(got>=goal){clearInterval(iv);add('model','Zdobyłem '+got+' monetek 🐔'+(CHK.fine?' Do spłaty mandatu zostało '+CHK.fine+'.':''));closePlay()}},500);
+      if(got>=goal||S.t<REWARD[0]/BOT_COINS){clearInterval(iv);add('model',(got>=goal?'':'Skończyły się tokeny. ')+'Zdobyłem '+got+' monetek 🐔'+(CHK.fine?' Do spłaty mandatu zostało '+CHK.fine+'.':''));closePlay();return}
+      /* gra mogla sie skonczyc (np. brak jajek): po dluzszym czasie bez nagrody kurczak zaczyna od nowa */
+      if(Date.now()-last>75000&&window.CKCTL&&window.CKCTL.bot){last=Date.now();if(play(id))box0=document.getElementById('ckplay')}},500);
     return true}
   /* myszkowanie: ta strona w ramce, kurczak rusza kursorem, klika tylko linki wewnetrzne (nic nie kupuje i nie pobiera) */
   function browse(first){closePlay();playBox.innerHTML='';
@@ -421,7 +429,7 @@ CHK.pageAI=function(m){m.innerHTML='';
     const talk=document.createElement('form');talk.className='cktalk';const say=document.createElement('input');say.placeholder='Napisz do kurczaka, np. „wejdź w Obronę kurnika i zagraj”';say.maxLength=200;const sendB=mkb('Wyślij','bt',null);talk.append(say,sendB);d.append(talk);
     const halt=()=>{stop=true;done=true;bot=true;label();name.textContent='Kurczak czeka na polecenia 🐔';shield.hidden=true;const c=fr.contentDocument.querySelector('img[src$="chicken-ai.png"][style*="fixed"]');if(c)c.remove()};
     const playHere=id=>{const win=fr.contentWindow,gm=(win.GRY||[]).find(x=>x.id==id);if(!gm)return false;halt();const m=fr.contentDocument.querySelector('main');m.innerHTML='';const g=fr.contentDocument.createElement('div');g.style.cssText='max-width:720px;margin:0 auto';m.append(g);
-      ctl={bot:true};gm.run(g,ctl);win.scrollTo(0,0);name.textContent=gm.name+' · gra kurczak 🐔';shield.hidden=false;take.textContent='Przejmij kontrolę';done=false;return true};
+      ctl=win.CKCTL={bot:true};gm.run(g,ctl);win.scrollTo(0,0);name.textContent=gm.name+' · gra kurczak 🐔';shield.hidden=false;take.textContent='Przejmij kontrolę';done=false;return true};
     take.onclick=()=>{if(ctl){ctl.bot=!ctl.bot;shield.hidden=!ctl.bot;take.textContent=ctl.bot?'Przejmij kontrolę':'Oddaj kontrolę';name.textContent=ctl.bot?'Gra kurczak 🐔':'Grasz Ty';note(ctl.bot?'Kurczak przejmuje grę':'Przejęto kontrolę')}else{bot=!bot;note(bot?'Kurczak wraca do myszkowania':'Przejęto kontrolę');label()}take.blur()};
     /* gra, ktora akurat jest na ekranie ramki albo o ktorej byla mowa */
     let seen='';const here=()=>{const h=fr.contentWindow.location.hash.match(/^#graj\/(\w+)/);return h?h[1]:seen};
@@ -538,7 +546,8 @@ CHK.pageAI=function(m){m.innerHTML='';
     const cmd=command(text);
     if(cmd){const d=add('model','');
       if(!CHK.isPro()){d.textContent='Granie i pomaganie na stronie to funkcja Planu Pro 🐔';return}
-      if(cmd.earn){d.textContent=earn(cmd.earn,cmd.id)?'Idę zarabiać '+cmd.earn+' monetek w: '+cmd.name+' 🐔 Wygrane trafiają na Twoje konto'+(CHK.fine?' (najpierw na mandat)':'')+'.':'Nie mogę teraz uruchomić tej gry.'}
+      if(cmd.earn){const need=Math.ceil(cmd.earn/BOT_COINS);if(S.t<Math.max(need,REWARD[0]/BOT_COINS)){d.textContent='Na '+cmd.earn+' monetek potrzebuję '+Math.max(need,REWARD[0]/BOT_COINS)+' tokenów, a masz '+S.t+'.';return}
+        d.textContent=earn(cmd.earn,cmd.id)?'Idę zarabiać '+cmd.earn+' monetek w: '+cmd.name+' 🐔 Koszt: 1 token za '+BOT_COINS+' monetek. Wygrane trafiają na Twoje konto'+(CHK.fine?' (najpierw na mandat)':'')+'.':'Nie mogę teraz uruchomić tej gry.'}
       else if(cmd.write){visit(cmd.write);d.textContent='Otwieram swoją stronę i piszę tam: „'+cmd.write+'” 🐔'}
       else if(cmd.browse!=null){browse(cmd.browse);d.textContent='Idę myszkować po stronie 🐔 Podgląd i dziennik są przy czacie.'}
       else if(cmd.play){d.textContent=play(cmd.play,cmd.color)?'Gram w: '+cmd.name+' 🐔 Podgląd jest przy czacie.':'Nie mogę teraz uruchomić tej gry.';if(!/Kurza Liga/.test(cmd.name)&&cmd.color)d.textContent+=' (kolor wybiera się tylko w Kurzej Lidze)'}
@@ -558,7 +567,7 @@ CHK.pageAI=function(m){m.innerHTML='';
     busy=false;go.disabled=false;toolsUI();box.scrollTop=box.scrollHeight;ta.focus()}
   go.onclick=send;ta.onkeydown=e=>{if(e.key=='Enter'&&!e.shiftKey){e.preventDefault();send()}}};
 /* ---------- Pro: kurczak-agent na czacie ---------- */
-const closePlay=()=>{const d=document.getElementById('ckplay');if(d)d.remove();document.body.classList.remove('ckbig')};
+const closePlay=()=>{window.CKCTL=null;const d=document.getElementById('ckplay');if(d)d.remove();document.body.classList.remove('ckbig')};
 addEventListener('hashchange',closePlay);
 addEventListener('hashchange',()=>{if(location.hash.slice(1).split('/')[0]!='ai')document.body.classList.remove('ckfs')});
 /* proste polecenia rozpoznawane bez modelu: otwieranie stron, saldo, zakupy (zawsze z potwierdzeniem) */

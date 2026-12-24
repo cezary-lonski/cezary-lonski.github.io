@@ -9,7 +9,7 @@ const css=document.createElement('style');css.textContent=`
 #pol h2{position:absolute;top:12%;left:0;right:0;margin:0;text-align:center;color:#fff;font-size:clamp(34px,9vw,90px);text-shadow:0 4px 0 #7a0000,0 0 30px #000}
 #pol .car{position:absolute;bottom:8%;width:min(34vw,330px);transition:transform 1.4s cubic-bezier(.2,.8,.3,1)}
 #pol .car.l{left:6%;transform:translateX(-140vw)}#pol .car.r{right:6%;transform:translateX(140vw)}
-#pol .car.in{transform:none}#pol .car.r svg{transform:scaleX(-1)}
+#pol .car.in{transform:none}
 #pol .l1{animation:pollamp .8s steps(1) infinite}#pol .l2{animation:pollamp .8s steps(1) .4s infinite}
 @keyframes pollamp{0%{opacity:1}50%{opacity:.2}}
 #pol .cop{position:absolute;bottom:4%;width:min(16vw,130px);animation:polhop .7s ease-out both}
@@ -37,7 +37,8 @@ const css=document.createElement('style');css.textContent=`
 @media(prefers-reduced-motion:reduce){#pol .log span,#pol .red,#pol .l1,#pol .l2,#pol .cop{animation:none}}
 `;document.head.appendChild(css);
 
-const HEN=`<svg viewBox="0 0 100 130"><path d="M38 108v16h-9M62 108v16h9" stroke="#e58a00" stroke-width="5" fill="none"/><ellipse cx="50" cy="84" rx="34" ry="30" fill="#fff" stroke="#333" stroke-width="3"/><circle cx="50" cy="44" r="26" fill="#fff" stroke="#333" stroke-width="3"/><circle cx="40" cy="44" r="4"/><circle cx="60" cy="44" r="4"/><path d="M31 36l15 5M69 36l-15 5" stroke="#333" stroke-width="3"/><path d="M41 53h18l-9 12z" fill="#f6a800" stroke="#7a4d00" stroke-width="2"/><path d="M22 26q28-30 56 0z" fill="#1c2f6b"/><rect x="20" y="24" width="60" height="9" rx="4" fill="#0e1a40"/><path d="M50 9l3 6 7 1-5 4 2 7-7-4-7 4 2-7-5-4 7-1z" fill="#f6c21a"/><circle cx="64" cy="86" r="8" fill="#f6c21a" stroke="#7a4d00" stroke-width="2"/></svg>`;
+/* policjanci to kurczaki ze strony (img/sprites) w czapkach */
+const HEN=col=>`<svg viewBox="0 -30 200 200"><image href="img/sprites/kurczak-${col||'4fa3e0'}.png" width="200" height="170"/><path d="M22 10Q52-34 84 8z" fill="#1c2f6b" stroke="#222" stroke-width="3"/><rect x="16" y="4" width="74" height="12" rx="5" fill="#0e1a40"/><path d="M53-19l4 8 9 1-6 6 2 9-9-5-9 5 2-9-6-6 9-1z" fill="#f6c21a"/></svg>`;
 const CAR=`<svg viewBox="0 0 300 150" style="width:100%"><rect class="l1" x="120" y="8" width="30" height="18" rx="5" fill="#ff2a2a"/><rect class="l2" x="152" y="8" width="30" height="18" rx="5" fill="#2a6bff"/><path d="M70 66L105 26h90l40 40z" fill="#fff" stroke="#222" stroke-width="4"/><path d="M92 62l22-26h32v26zM156 36h34l27 26h-61z" fill="#9fd6ff"/><rect x="14" y="62" width="272" height="58" rx="18" fill="#1c2f6b" stroke="#222" stroke-width="4"/><rect x="84" y="68" width="136" height="44" fill="#fff"/><text x="152" y="98" text-anchor="middle" font-size="24" font-weight="900" font-family="sans-serif" fill="#1c2f6b">POLICJA</text><g fill="#222"><circle cx="72" cy="120" r="24"/><circle cx="232" cy="120" r="24"/></g><g fill="#bbb"><circle cx="72" cy="120" r="10"/><circle cx="232" cy="120" r="10"/></g></svg>`;
 
 /* syrena z WebAudio; po odswiezeniu strony przegladarka pusci dzwiek dopiero po kliknieciu */
@@ -58,7 +59,7 @@ async function arrest(info,done){if(busy)return;busy=true;
   const red=el('div','red'),h=el('h2','','🚨 ALARM! 🚨'),l=el('div','car l',CAR),r=el('div','car r',CAR),bars=el('div','bars'),white=el('div','white');
   root.append(red,h,l,r,bars,white);document.body.append(root);const stop=siren();
   await wait(1200);l.classList.add('in');r.classList.add('in');
-  await wait(1800);[14,30,56,72].forEach((x,i)=>{const c=el('div','cop',HEN);c.style.left=x+'%';c.style.animationDelay=i*.22+'s';root.insertBefore(c,bars)});
+  await wait(1800);[14,30,56,72].forEach((x,i)=>{const c=el('div','cop',HEN(['4fa3e0','e5534b','6bbf59','f5c518'][i]));c.style.left=x+'%';c.style.animationDelay=i*.22+'s';root.insertBefore(c,bars)});
   await wait(1800);bars.classList.add('in');h.textContent='JESTEŚ ARESZTOWANY!';
   await wait(1500);white.classList.add('in');
   await wait(1200);stop();
@@ -86,7 +87,7 @@ function mercy(said,promised){const all=said.join(' ').toLowerCase();if(RUDE.tes
 const OPERATOR='fa9ab663bf397dd8b07033196442085a6ae0c436875e8bcec39deb5627da9abf';
 async function isOperator(t){try{const d=await crypto.subtle.digest('SHA-256',new TextEncoder().encode(t.trim().toUpperCase()));return[...new Uint8Array(d)].map(b=>b.toString(16).padStart(2,'0')).join('')===OPERATOR}catch(e){return false}}
 function interrogate(root,info,done){
-  const room=el('div','room','<div class="cop2">'+HEN+'</div><h3>Przesłuchanie · Komisarz</h3><div class="log"></div>'),log=room.querySelector('.log');
+  const room=el('div','room','<div class="cop2">'+HEN()+'</div><h3>Przesłuchanie · Komisarz</h3><div class="log"></div>'),log=room.querySelector('.log');
   const form=el('form'),inp=el('input'),btn=el('button');inp.placeholder='Twoje zeznanie…';inp.maxLength=300;inp.setAttribute('aria-label','Twoje zeznanie');btn.textContent='Zeznaję';form.append(inp,btn);room.append(form);root.style.cursor='auto';root.append(room);
   /* komisarz mowi slowo po slowie; kolejna wypowiedz zaczyna sie po poprzedniej */
   let free=0;
