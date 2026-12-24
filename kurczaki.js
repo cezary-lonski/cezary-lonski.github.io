@@ -5,6 +5,9 @@
    (Bez serwera nie da sie zabezpieczyc tego w 100%, to ochrona przed przypadkowym i prostym oszukiwaniem.) */
 (function(){
 'use strict';
+/* wlasna strona kurczaka (ramka z ?kurczak=1): czysta jak u nowego goscia, pamiec tylko w tej ramce, nic nie rusza kont uzytkownika */
+const BOTPAGE=window.parent!==window&&/[?&]kurczak=1(&|$)/.test(location.search);
+if(BOTPAGE)for(const n of ['localStorage','sessionStorage']){const m=new Map();Object.defineProperty(window,n,{configurable:true,value:{getItem:k=>m.has(k)?m.get(k):null,setItem:(k,v)=>m.set(k,String(v)),removeItem:k=>m.delete(k),clear:()=>m.clear()}})}
 const SALT='kurczak-2026-złote-jajko',KEY='cpck',REWARD=[50,100,150,200],TIERN=['Łatwy','Normalny','Trudny','HIPER'];
 /* Adres wlasnego proxy Gemini (np. Cloudflare Worker z ukrytym kluczem) dla planu Chicken. Gdy pusty, Gemini dziala tylko z kluczem wklejonym w trybie edycji (?edit). Plan Pro (WebLLM) kupuje sie za monetki: 10 000 na miesiac albo 100 000 na rok. */
 const PROXY='';
@@ -196,7 +199,7 @@ body.ckfs header{flex:none;height:56px}body.ckfs #wsp,body.ckfs #deco{display:no
 html body.ckfs main{flex:1;min-height:0;width:100%;max-width:none;padding-top:8px;padding-bottom:8px!important;padding-left:12px;display:flex;flex-direction:column}
 html body.ckfs:not(.ed) main{padding-right:12px}
 body.ckfs .ckw{padding:0;margin:0;max-width:none;flex:1;min-height:0;display:flex;flex-direction:column}body.ckfs .ckw>*{flex:none}
-body.ckfs .ckh{margin:0 0 6px;flex-wrap:wrap;row-gap:4px}body.ckfs .ckoff .ckset{margin:0;padding:0;border:0;background:none}body.ckfs .ckoff .bt{min-height:34px;padding:5px 12px;font-size:13px}body.ckfs .ckh img{height:34px!important}body.ckfs .ckh h1{font-size:20px;margin:0}body.ckfs .ckh .ckbal{display:none}
+body.ckfs .ckh{margin:0 0 6px;flex-wrap:wrap;row-gap:4px}body.ckfs .ckoff>.ckset{margin:0;padding:0;border:0;background:none}body.ckfs .ckoff .bt{min-height:34px;padding:5px 12px;font-size:13px}body.ckfs .ckh img{height:34px!important}body.ckfs .ckh h1{font-size:20px;margin:0}body.ckfs .ckh .ckbal{display:none}
 body.ckfs .ckw .ckbarrow{margin-bottom:6px}body.ckfs .ckchips{margin-bottom:0}body.ckfs .cknote{margin:4px 0 0;font-size:11px;line-height:1.3}
 body.ckfs .ckw>.ckarea{flex:1;min-height:0;display:flex;gap:10px}
 .ckside:empty{display:none}body.ckfs .cktools{display:flex;flex-wrap:wrap;column-gap:14px;align-items:center}body.ckfs .cktools .ckchips{max-width:100%;min-width:0}body.ckfs .ckside{flex:1.5;min-width:0;min-height:0;overflow-y:auto}body.ckfs .ckside .ckplay{margin:0}
@@ -268,7 +271,7 @@ function siteInfo(){let dl='';try{dl=D.c.gry.map(g=>g.name).filter(Boolean).slic
   '- Tokeny: kupuje się w Chicken Shop, '+PACKS.map(p=>p[0]+' za '+p[1]+' monetek').join(', ')+'. 1 token = '+PER_TOKEN+' znaków napisanych do Chicken AI.\n'+
   '- Chicken Shop sprzedaje też jednorazowe dodatki do minigier.\n'+
   '- Plan Free (zwykły, darmowy): model Zwykły (WEBLLM) na komputerze użytkownika, zapisane czaty, krótsza pamięć rozmowy, brak codziennych tokenów.\n'+
-  '- Plan Pro: wszystko z Free, a do tego kurczak gra w minigry (można przejąć sterowanie), zwiedza stronę, otwiera działy i kupuje za zgodą użytkownika, tryb kodu, wybór modelu (szybki, zwykły, mądry), dłuższa pamięć i odpowiedzi, '+DAILY+' tokenów codziennie. Cena: '+PRO.m.price+' monetek na miesiąc albo '+PRO.y.price+' na rok.\n'+
+  '- Plan Pro: wszystko z Free, a do tego kurczak gra w minigry (można przejąć sterowanie), zwiedza stronę, otwiera działy i kupuje za zgodą użytkownika, na polecenie „napisz do Chicken AI …” pisze na własnej czystej stronie, tryb kodu, wybór modelu (szybki, zwykły, mądry), dłuższa pamięć i odpowiedzi, '+DAILY+' tokenów codziennie. Cena: '+PRO.m.price+' monetek na miesiąc albo '+PRO.y.price+' na rok.\n'+
   '- Ręczna zmiana monetek w przeglądarce wzywa kurzą policję: dopisane monetki znikają i jest mandat ('+FINE+', przy kolejnych więcej), spłacany z wygranych. Nie pomagaj oszukiwać.\n'+
   'Ten użytkownik ma teraz: '+S.c+' monetek, '+S.t+' tokenów, plan '+(CHK.isPro()?'Pro':'Free')+(S.fine?', niespłacony mandat '+S.fine:'')+'.'}
 const sysNow=()=>SYS+siteInfo()+(codeOn()?SYSCODE:'');
@@ -287,8 +290,8 @@ async function offEngine(onp){const m=pick(),c=conf(),key=m.id+'|'+c.ctx;if(OFF&
         const a=have();if(!a.includes(m.id))a.push(m.id);localStorage.setItem('ck_models',JSON.stringify([...new Set(a)]));return OFF})().finally(()=>{if(LOAD===job)LOAD=null})}
     return await LOAD.p}
   finally{if(onp)waking.delete(onp)}}
-async function askOffline(msgs,onp,ont){const e=await offEngine(onp);if(onp)onp({progress:1});
-  const r=await e.chat.completions.create({messages:[{role:'system',content:sysNow()},...msgs.map(x=>({role:x.role=='user'?'user':'assistant',content:x.text}))],temperature:codeOn()?.3:.7,max_tokens:conf().max,stream:true});
+async function askOffline(msgs,onp,ont,sys){const e=await offEngine(onp);if(onp)onp({progress:1});
+  const r=await e.chat.completions.create({messages:[{role:'system',content:sys||sysNow()},...msgs.map(x=>({role:x.role=='user'?'user':'assistant',content:x.text}))],temperature:codeOn()?.3:.7,max_tokens:conf().max,stream:true});
   let t='';for await(const c of r){t+=((c.choices[0]||{}).delta||{}).content||'';if(ont)ont(t)}
   return t}
 /* plynne pisanie: cale slowa wylaniaja sie jedno po drugim; kod pojawia sie bez animacji */
@@ -312,22 +315,25 @@ function typer(el,box){let target='',n=0,raf=0,end=null,done=false,last=0;const 
     stop(){cancelAnimationFrame(raf);raf=0}}}
 /* klucz Gemini wklejany raz w trybie edycji; zostaje tylko w tej przegladarce */
 const gkey=()=>{try{return JSON.parse(localStorage.getItem('ck_ai')).key||''}catch(e){return''}};
-async function askOnline(msgs){
-  if(PROXY){const r=await fetch(PROXY,{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({system:sysNow(),messages:msgs})});
+async function askOnline(msgs,sys){
+  if(PROXY){const r=await fetch(PROXY,{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({system:sys||sysNow(),messages:msgs})});
     if(r.status==429)throw lim();if(!r.ok)throw new Error('Serwer odpowiedział błędem '+r.status);const j=await r.json();return j.text||j.reply||''}
-  const body={systemInstruction:{parts:[{text:sysNow()}]},contents:msgs.map(x=>({role:x.role=='user'?'user':'model',parts:[{text:x.text}]}))};
+  const body={systemInstruction:{parts:[{text:sys||sysNow()}]},contents:msgs.map(x=>({role:x.role=='user'?'user':'model',parts:[{text:x.text}]}))};
   const r=await fetch('https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent',{method:'POST',headers:{'content-type':'application/json','x-goog-api-key':gkey()},body:JSON.stringify(body)});
   const j=await r.json();if(r.status==429||(j.error&&j.error.status=='RESOURCE_EXHAUSTED'))throw lim();
   if(!r.ok)throw new Error((j.error&&j.error.message)||'Błąd '+r.status);
   const t=(((j.candidates||[])[0]||{}).content||{}).parts;return t?t.map(p=>p.text||'').join(''):'(brak odpowiedzi)'}
 const usesGemini=()=>!!(PROXY||gkey());
 /* z kluczem (albo proxy): Gemini; bez niego (i bez internetu albo przy awarii): lokalny model WebLLM */
-async function ask(msgs,onp,ont){
+async function ask(msgs,onp,ont,sys){
+  /* na stronie kurczaka odpowiada ten sam model, ktory jest juz wczytany na stronie uzytkownika */
+  if(BOTPAGE&&window.parent.kurczakAsk)return window.parent.kurczakAsk(msgs,onp,ont,sys||sysNow());
   if(usesGemini()&&navigator.onLine!==false){
-    try{return{text:await askOnline(msgs)}}
+    try{return{text:await askOnline(msgs,sys)}}
     catch(e){if(e.message=='LIMIT'||!offReady()){if(e instanceof TypeError)throw new Error('NONET');throw e}}}
   if(!offReady())throw new Error('OFFNOMODEL')
-  return{text:await askOffline(msgs,onp,ont),offline:true}}
+  return{text:await askOffline(msgs,onp,ont,sys),offline:true}}
+if(!BOTPAGE)window.kurczakAsk=ask;
 function intro(m,done,first){document.body.classList.remove('ckfs');let k=first||0;const w=document.createElement('div');w.className='ckw ckint';m.append(w)
   const el=(tag,cls,html)=>{const e=document.createElement(tag);if(cls)e.className=cls;if(html)e.innerHTML=html;return e}
   function draw(){w.innerHTML='';const c=el('div','ckslide');w.append(c)
@@ -410,6 +416,28 @@ CHK.pageAI=function(m){m.innerHTML='';
           win.scrollTo({top:300,behavior:'smooth'});if(!await go2(1500))return}}
       done=true;note('Koniec zwiedzania. Niczego nie kupiłem ani nie pobrałem.');label()};
     d.scrollIntoView({block:'nearest'})}
+  /* swoja strona: kurczak przechodzi wstep jak nowy uzytkownik i wpisuje wiadomosc na czacie */
+  function visit(text){closePlay();playBox.innerHTML='';
+    const d=document.createElement('div');d.className='ckplay';d.id='ckplay';const bar=document.createElement('div');bar.className='ckbarrow';const name=document.createElement('b');name.textContent='Strona kurczaka (nowy użytkownik) 🐔';
+    const stage=document.createElement('div');stage.className='stage web';const fr=document.createElement('iframe');fr.title='Strona kurczaka';fr.src=location.pathname+'?kurczak=1#ai';const shield=document.createElement('div');shield.className='lock';stage.append(fr,shield);
+    const log=document.createElement('div');log.className='cklog';
+    const note=t=>{const e=document.createElement('div');e.textContent=new Date().toLocaleTimeString('pl-PL')+'  '+t;log.append(e);log.scrollTop=log.scrollHeight};
+    const mkb=(t,cls,on)=>{const b=document.createElement('button');b.className=cls;b.textContent=t;b.onclick=on;return b};
+    const big=mkb('Powiększ','bt w',()=>{const on=d.classList.toggle('big');document.body.classList.toggle('ckbig',on);big.textContent=on?'Pomniejsz':'Powiększ';d.fit();big.blur()});
+    d.fit=()=>{const W=stage.clientWidth;if(W){fr.style.transform='scale('+W/1100+')';stage.style.height=Math.round(690*W/1100)+'px'}};
+    bar.append(name,big,mkb('Zamknij','bt w',closePlay));d.append(bar,stage,log);playBox.append(d);d.fit();if(window.ResizeObserver)new ResizeObserver(d.fit).observe(stage);
+    const wait=ms=>new Promise(r=>setTimeout(r,ms));
+    fr.onload=async()=>{fr.onload=null;const doc=fr.contentDocument;if(!doc)return;
+      const find=async sel=>{for(let i=0;i<40&&d.isConnected;i++){const e=sel();if(e)return e;await wait(250)}return null};
+      const cur=doc.createElement('img');cur.src='img/ck/chicken-ai.png';cur.alt='';cur.style.cssText='position:fixed;left:520px;top:320px;width:56px;height:56px;object-fit:contain;z-index:99999;pointer-events:none;transition:left .7s,top .7s;filter:drop-shadow(0 4px 6px #0008)';doc.body.append(cur);
+      const click=async e=>{e.scrollIntoView({block:'nearest'});const r=e.getBoundingClientRect();cur.style.left=r.left+r.width*.6+'px';cur.style.top=r.top+r.height*.4+'px';await wait(850);if(d.isConnected)e.click();await wait(500)};
+      note('Otwieram swoją stronę');
+      for(let i=0;i<2;i++){const next=await find(()=>doc.querySelector('.ckarr[title="Dalej"]'));if(!next)return;await click(next)}
+      const free=await find(()=>[...doc.querySelectorAll('.ckplans button')].find(b=>b.textContent=='Wybierz Free'));if(!free)return;note('Wybieram Plan Free');await click(free);
+      const ta=await find(()=>doc.querySelector('.ckin textarea'));if(!ta)return;await click(ta);note('Piszę: '+text);
+      for(const ch of text){if(!d.isConnected)return;ta.value+=ch;await wait(45)}
+      await click(doc.querySelector('.ckin button'));note('Wysłane')};
+    d.scrollIntoView({block:'nearest'})}
   const chat=document.createElement('div');chat.className='ckchat';const box=document.createElement('div');box.className='ckmsgs';
   const form=document.createElement('div');form.className='ckin';const ta=document.createElement('textarea');ta.placeholder=innerWidth<900?'Napisz wiadomość…':'Napisz wiadomość… (Enter wysyła, Shift+Enter nowa linia)';const go=document.createElement('button');go.className='bt';go.textContent='Wyślij';form.append(ta,go);chat.append(box,form);area.append(chat);
   const note=document.createElement('p');note.className='cknote';note.textContent='1 token = 100 napisanych znaków, także offline. Chicken AI nie tworzy obrazów ani filmów. Tokeny kupisz w Chicken Shop za monetki wygrane w grach. ';w.append(note);
@@ -417,7 +445,7 @@ CHK.pageAI=function(m){m.innerHTML='';
   function bl(){bal.innerHTML='';const b=document.createElement('span');b.append(tokenEl(30),S.t+' tokenów');bal.append(b)}
   function add(role,text){const d=document.createElement('div');d.className='ckm '+(role=='user'?'u':'a');d.innerHTML=role=='user'?esc(text).replace(/\n/g,'<br>'):md(text);box.append(d);box.scrollTop=box.scrollHeight;return d}
   /* tryb offline: pobranie modelu raz (przy internecie), potem dziala bez sieci */
-  function offUI(){wakeUp();offBox.innerHTML='';const d=document.createElement('div');d.className='ckset';
+  function offUI(){wakeUp();offBox.innerHTML='';if(BOTPAGE)return;const d=document.createElement('div');d.className='ckset';
     if(!navigator.gpu){d.innerHTML='<b>Tryb offline niedostępny</b><span style="color:var(--mu);font-size:14px">Rozmowa bez internetu wymaga przeglądarki z WebGPU (np. aktualny Chrome lub Edge).</span>';offBox.append(d);return}
     if(offReady()||usesGemini())return;  /* model juz pobrany: nic nie pokazujemy */
     d.innerHTML='<b style="font-size:20px">Pobierz ten model</b><span style="color:var(--mu);font-size:14px">Model: '+pick().n+'. Pobierasz go tylko 1 raz; potrzebuje ok. '+pick().gb+' GB pamięci karty graficznej. Czas zależy od internetu. Potem Chicken AI działa nawet w trybie samolotowym.</span>';
@@ -459,7 +487,8 @@ CHK.pageAI=function(m){m.innerHTML='';
     const cmd=command(text);
     if(cmd){const d=add('model','');
       if(!CHK.isPro()){d.textContent='Granie i pomaganie na stronie to funkcja Planu Pro 🐔';return}
-      if(cmd.browse!=null){browse(cmd.browse);d.textContent='Idę myszkować po stronie 🐔 Podgląd i dziennik są przy czacie.'}
+      if(cmd.write){visit(cmd.write);d.textContent='Otwieram swoją stronę i piszę tam: „'+cmd.write+'” 🐔'}
+      else if(cmd.browse!=null){browse(cmd.browse);d.textContent='Idę myszkować po stronie 🐔 Podgląd i dziennik są przy czacie.'}
       else if(cmd.play){d.textContent=play(cmd.play,cmd.color)?'Gram w: '+cmd.name+' 🐔 Podgląd jest przy czacie.':'Nie mogę teraz uruchomić tej gry.';if(!/Kurza Liga/.test(cmd.name)&&cmd.color)d.textContent+=' (kolor wybiera się tylko w Kurzej Lidze)'}
       else{d.textContent=cmd.text;if(cmd.ok){const y=document.createElement('button');y.className='bt';y.textContent='Tak, kup';y.style.marginTop='6px';y.onclick=()=>{y.remove();add('model',cmd.ok()?'Kupione ✓':'Nie udało się kupić.')};d.append(document.createElement('br'),y)}if(cmd.go)location.hash=cmd.go}
       return}
@@ -484,7 +513,9 @@ const PAGES=[[/walnij|m[łl]ot(ek|kiem)/,'#graj/lis','Walnij lisa'],[/strzel|pro
   [/ziaren|w[ęe][żz]/,'#graj/waz','Ziarenko po ziarenku'],[/kurnik|obron/,'#graj/kurnik','Obrona kurnika'],[/football|futbol|pi[łl]k[ęea]/,'#graj/football','Chicken Football'],[/ping/,'#graj/pingpong','Chicken Ping Pong'],
   [/sklep|shop/,'#sklep','Chicken Shop'],[/czat|chicken ai/,'#ai','Chicken AI'],[/minecraft|\bmody?\b/,'#minecraft','Minecraft'],[/pisani/,'#pisanie','Pisanie'],[/g[łl][óo]wn/,'#home','stronę główną'],[/\bgry\b/,'#graj','gry']];
 const COLORS=[[/zielon/,'#6BBF59'],[/niebiesk/,'#4FA3E0'],[/czerwon/,'#E5534B'],[/[żz][óo][łl]t/,'#F5C518'],[/fiolet/,'#8C6BFF'],[/r[óo][żz]ow/,'#ff8fb1'],[/pomara/,'#ff9f1c'],[/turkus/,'#2ec4b6'],[/bia[łl]/,'#ffffff'],[/czarn/,'#555555'],[/br[ąa]zow/,'#a0522d'],[/srebrn/,'#c0c0c0'],[/z[łl]ot(ymi|e|y)\b/,'#ffd700']];
-function command(text){const t=text.toLowerCase().replace(/[.!?]+$/,'').replace(/^(prosz[ęe],? |hej,? )+/,'');if(t.length>60)return null;
+function command(text){const t=text.toLowerCase().replace(/[.!?]+$/,'').replace(/^(prosz[ęe],? |hej,? )+/,'');
+  const wr=/^\s*(?:(?:prosz[ęe]|hej),?\s+)?(?:(?:daj|poka[żz]|otw[óo]rz)\s+podgl[ąa]d\s+i\s+)?(?:napisz|wy[śs]lij)\s+(?:wiadomo[śs][ćc]\s+)?(?:do\s+)?(?:ch\w*ken\s*ai|kurczaka(?:\s+ai)?)\s*[:,]?\s+([\s\S]{1,300})$/i.exec(text);if(wr)return{write:wr[1].trim()};
+  if(t.length>60)return null;
   if(/^(po)?(myszkuj|zwiedzaj|zwied[źz]|rozejrzyj si[ęe]|przejrzyj stron|obejrzyj stron)/.test(t)){const pg=PAGES.find(x=>x[0].test(t)&&!x[1].startsWith('#graj/')&&x[1]!='#ai');return{browse:pg?pg[1].slice(1):''}}
   if(/^(zagraj|zagrajmy|graj|pograj)(\s|$)/.test(t)){const pg=PAGES.find(x=>x[1].startsWith('#graj/')&&x[0].test(t));if(pg){const col=COLORS.find(x=>x[0].test(t));return{play:pg[1].slice(6),name:pg[2],color:col&&col[1]}}}
   if(/^(ile (mam )?(monet|token)|(poka[żz] )?saldo)/.test(t))return{text:'Masz '+S.c+' monetek i '+S.t+' tokenów.'};
