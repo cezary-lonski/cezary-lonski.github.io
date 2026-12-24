@@ -175,6 +175,8 @@ body:has(#lk:not([hidden])) #ckp{margin-right:72px}
 .ckov{position:fixed;inset:0;z-index:80;background:#0008;display:flex;align-items:center;justify-content:center;padding:16px}.ckov[hidden]{display:none}.ckov .ckset{background:var(--card);max-width:380px;width:100%;text-align:center;border-style:solid}
 .ckplans{display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:12px}.ckplans .bt{margin-top:6px}.ckplans .bt[disabled]{opacity:.45;cursor:default}.ckinfo{font-size:12px;color:var(--mu)}
 .ckbarrow{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-bottom:10px}.ckbarrow select{width:auto;max-width:100%}.ckbarrow .bt{padding-top:6px;padding-bottom:6px}.ckbarrow .bt[disabled]{opacity:.45}
+.ckword{display:inline-block;animation:ckword .5s ease-out both}@keyframes ckword{from{opacity:0;transform:translateY(8px);filter:blur(5px)}to{opacity:1;transform:none;filter:none}}
+@media(prefers-reduced-motion:reduce){.ckword{animation:none}}
 .ckcur{display:inline-block;width:8px;height:1.05em;margin-left:3px;border-radius:3px;background:var(--acc);vertical-align:text-bottom;animation:ckcur .9s ease-in-out infinite}@keyframes ckcur{50%{opacity:.15}}
 .ckplay{border:2px solid #f6c21a;border-radius:14px;background:var(--card);padding:8px;margin-bottom:10px}
 .ckplay .ckbarrow{margin:0 0 8px}.ckplay .stage{position:relative;max-width:560px;margin:0 auto}.ckplay .lock{position:absolute;inset:0;z-index:2}.ckplay .lock[hidden]{display:none}
@@ -270,15 +272,24 @@ async function askOffline(msgs,onp,ont){const e=await offEngine(onp);if(onp)onp(
   const r=await e.chat.completions.create({messages:[{role:'system',content:sysNow()},...msgs.map(x=>({role:x.role=='user'?'user':'assistant',content:x.text}))],temperature:codeOn()?.3:.7,max_tokens:conf().max,stream:true});
   let t='';for await(const c of r){t+=((c.choices[0]||{}).delta||{}).content||'';if(ont)ont(t)}
   return t}
-/* plynne pisanie: tekst dogania to, co juz przyszlo z modelu, klatka po klatce */
-function typer(el,box){let target='',n=0,raf=0,end=null;
-  const draw=()=>{const near=box.scrollHeight-box.scrollTop-box.clientHeight<80;let t=target.slice(0,Math.floor(n));if((t.match(/```/g)||[]).length%2)t+='\n```';
-    el.innerHTML=md(t)+'<span class="ckcur"></span>';if(near)box.scrollTop=box.scrollHeight};
-  const tick=()=>{raf=0;if(!el.isConnected||document.hidden)n=target.length;else n=Math.min(target.length,n+Math.max(.6,(target.length-n)*.05));
-    if(el.isConnected)draw();if(n<target.length)raf=requestAnimationFrame(tick);else if(end)end()};
+/* plynne pisanie: cale slowa wylaniaja sie jedno po drugim; kod pojawia sie bez animacji */
+const FADE=500;
+function typer(el,box){let target='',n=0,raf=0,end=null,done=false,last=0;const born=[];
+  /* po kazdym przerysowaniu slowa dostaja ujemne opoznienie = swoj wiek, wiec animacja trwa dalej, a nie od nowa */
+  const fade=now=>{const w=document.createTreeWalker(el,NodeFilter.SHOW_TEXT),nodes=[];while(w.nextNode())if(!w.currentNode.parentElement.closest('pre'))nodes.push(w.currentNode);let i=0;
+    for(const node of nodes){const f=document.createDocumentFragment();for(const part of node.data.split(/(\s+)/)){if(!part.trim()){f.append(part);continue}
+        const age=now-(born[i]!==undefined?born[i]:(born[i]=now));i++;if(age>=FADE){f.append(part);continue}
+        const s=document.createElement('span');s.className='ckword';s.textContent=part;s.style.animationDelay=-Math.round(age)+'ms';f.append(s)}
+      node.replaceWith(f)}};
+  const draw=()=>{const near=box.scrollHeight-box.scrollTop-box.clientHeight<80;let t=target.slice(0,n);if((t.match(/```/g)||[]).length%2)t+='\n```';
+    el.innerHTML=md(t)+'<span class="ckcur"></span>';fade(performance.now());if(near)box.scrollTop=box.scrollHeight};
+  /* nastepne cale slowo; w trakcie strumienia urwane slowo czeka na reszte */
+  const next=()=>{const m=/^\s*\S+\s*/.exec(target.slice(n));if(!m)return target.length;const to=n+m[0].length;return !done&&to>=target.length&&!/\s$/.test(m[0])?n:to};
+  const tick=now=>{raf=0;if(!el.isConnected||document.hidden)n=target.length;else if(now-last>=Math.max(16,80-(target.length-n)/8)){const to=next();if(to>n){n=to;last=now;draw()}}
+    if(n<target.length)raf=requestAnimationFrame(tick);else if(end)setTimeout(end,el.isConnected&&!document.hidden?FADE:0)};
   const kick=()=>{if(!raf)raf=requestAnimationFrame(tick)};
   return{push(t){if(!t)return;target=t;if(document.hidden){n=t.length;draw()}else kick()},
-    finish(t){target=t;return new Promise(res=>{end=res;if(document.hidden||!el.isConnected){n=t.length;res()}else kick()})},
+    finish(t){target=t;done=true;return new Promise(res=>{end=res;if(document.hidden||!el.isConnected){n=t.length;res()}else kick()})},
     stop(){cancelAnimationFrame(raf);raf=0}}}
 /* klucz Gemini wklejany raz w trybie edycji; zostaje tylko w tej przegladarce */
 const gkey=()=>{try{return JSON.parse(localStorage.getItem('ck_ai')).key||''}catch(e){return''}};
