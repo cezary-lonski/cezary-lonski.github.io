@@ -14,7 +14,7 @@ const IMC={};
 /* sklep Chicken Shop: CKU = zuzyj po 1 sztuce dodatkow gry na start rozgrywki, CKW = nagroda monetkami za wygrana (tier 0-3, -1 = brak) */
 const CKU=g=>window.CHK&&!BOT()?CHK.use(g):{},
   /* nagroda od razu po osiagnieciu progu: doplaca roznice do tego, co juz wyplacono w tej rozgrywce */
-  CKP=(g,t,paid,l)=>t>paid&&window.CHK&&!BOT()&&CHK.win(g,t,l,paid)?t:paid,CKW=(g,t,l)=>{if(window.CHK&&!BOT()&&t>=0)CHK.win(g,t,l)};
+  CKP=(g,t,paid,l)=>t>paid&&window.CHK&&(!BOT()||CHK.isPro())&&CHK.win(g,t,l,paid)?t:paid,CKW=(g,t,l)=>{if(window.CHK&&(!BOT()||CHK.isPro())&&t>=0)CHK.win(g,t,l)};
 function cimg(col){let i=IMC[col];if(i)return i;const u=typeof chick=='function'?chick(col):'';i=new Image();i.src=u;
   if(typeof CH=='undefined'||CH[col]||u!==CH['#6BBF59']||col=='#6BBF59')IMC[col]=i;return i}
 /* kurczak z obrazka (patrzy w lewo; right=true odwraca) */

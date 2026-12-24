@@ -122,7 +122,9 @@ const CHK={
 Object.defineProperty(window,'CHK',{value:CHK});
 
 /* ---------- ui: pigulka w naglowku i toasty ---------- */
-const css=document.createElement('style');css.textContent=`
+/* zapis z edytora strony kopiuje tez wstawione style: stara kopie usuwamy, zeby nie nadpisywala nowych */
+document.getElementById('ckcss')?.remove();
+const css=document.createElement('style');css.id='ckcss';css.textContent=`
 body:has(#lk:not([hidden])) #ckp{margin-right:72px}
 #ckp{margin-left:auto;display:flex;gap:6px;align-items:center;text-decoration:none}
 #ckp span{display:inline-flex;align-items:center;gap:6px;background:var(--card);border:1px solid var(--ln);border-radius:22px;padding:4px 12px 4px 5px;font:900 15px var(--F);color:var(--tx)}
@@ -393,6 +395,12 @@ CHK.pageAI=function(m){m.innerHTML='';
     const big=mkb('Powiększ','bt w',()=>{const on=d.classList.toggle('big');document.body.classList.toggle('ckbig',on);if(d.fit)d.fit();
       big.textContent=on?'Pomniejsz':'Powiększ';big.blur()});
     bar.append(name,take,big,mkb('Zamknij','bt w',closePlay));d.append(bar,stage);playBox.append(d);label();gm.run(gbox,ctl);d.scrollIntoView({block:'nearest'});return true}
+  /* zarabianie: licza sie monetki na koncie i te, ktore poszly na mandat */
+  function earn(goal,id){if(!play(id))return false;const box0=document.getElementById('ckplay');let c=CHK.coins,f=CHK.fine,got=0;
+    const iv=setInterval(()=>{const up=CHK.coins-c,paid=f-CHK.fine;c=CHK.coins;f=CHK.fine;got+=Math.max(0,up)+Math.max(0,paid);
+      if(!box0.isConnected){clearInterval(iv);return}
+      if(got>=goal){clearInterval(iv);add('model','Zdobyłem '+got+' monetek 🐔'+(CHK.fine?' Do spłaty mandatu zostało '+CHK.fine+'.':''));closePlay()}},500);
+    return true}
   /* myszkowanie: ta strona w ramce, kurczak rusza kursorem, klika tylko linki wewnetrzne (nic nie kupuje i nie pobiera) */
   function browse(first){closePlay();playBox.innerHTML='';
     const d=document.createElement('div');d.className='ckplay';d.id='ckplay';const bar=document.createElement('div');bar.className='ckbarrow';const name=document.createElement('b');
@@ -530,7 +538,8 @@ CHK.pageAI=function(m){m.innerHTML='';
     const cmd=command(text);
     if(cmd){const d=add('model','');
       if(!CHK.isPro()){d.textContent='Granie i pomaganie na stronie to funkcja Planu Pro 🐔';return}
-      if(cmd.write){visit(cmd.write);d.textContent='Otwieram swoją stronę i piszę tam: „'+cmd.write+'” 🐔'}
+      if(cmd.earn){d.textContent=earn(cmd.earn,cmd.id)?'Idę zarabiać '+cmd.earn+' monetek w: '+cmd.name+' 🐔 Wygrane trafiają na Twoje konto'+(CHK.fine?' (najpierw na mandat)':'')+'.':'Nie mogę teraz uruchomić tej gry.'}
+      else if(cmd.write){visit(cmd.write);d.textContent='Otwieram swoją stronę i piszę tam: „'+cmd.write+'” 🐔'}
       else if(cmd.browse!=null){browse(cmd.browse);d.textContent='Idę myszkować po stronie 🐔 Podgląd i dziennik są przy czacie.'}
       else if(cmd.play){d.textContent=play(cmd.play,cmd.color)?'Gram w: '+cmd.name+' 🐔 Podgląd jest przy czacie.':'Nie mogę teraz uruchomić tej gry.';if(!/Kurza Liga/.test(cmd.name)&&cmd.color)d.textContent+=' (kolor wybiera się tylko w Kurzej Lidze)'}
       else{d.textContent=cmd.text;if(cmd.ok){const y=document.createElement('button');y.className='bt';y.textContent='Tak, kup';y.style.marginTop='6px';y.onclick=()=>{y.remove();add('model',cmd.ok()?'Kupione ✓':'Nie udało się kupić.')};d.append(document.createElement('br'),y)}if(cmd.go)location.hash=cmd.go}
@@ -558,6 +567,9 @@ const PAGES=[[/walnij|m[łl]ot(ek|kiem)/,'#graj/lis','Walnij lisa'],[/strzel|pro
   [/sklep|shop/,'#sklep','Chicken Shop'],[/czat|chicken ai/,'#ai','Chicken AI'],[/minecraft|\bmody?\b/,'#minecraft','Minecraft'],[/pisani/,'#pisanie','Pisanie'],[/g[łl][óo]wn/,'#home','stronę główną'],[/\bgry\b/,'#graj','gry']];
 const COLORS=[[/zielon/,'#6BBF59'],[/niebiesk/,'#4FA3E0'],[/czerwon/,'#E5534B'],[/[żz][óo][łl]t/,'#F5C518'],[/fiolet/,'#8C6BFF'],[/r[óo][żz]ow/,'#ff8fb1'],[/pomara/,'#ff9f1c'],[/turkus/,'#2ec4b6'],[/bia[łl]/,'#ffffff'],[/czarn/,'#555555'],[/br[ąa]zow/,'#a0522d'],[/srebrn/,'#c0c0c0'],[/z[łl]ot(ymi|e|y)\b/,'#ffd700']];
 function command(text){const t=text.toLowerCase().replace(/[.!?]+$/,'').replace(/^(prosz[ęe],? |hej,? )+/,'');
+  /* 'zdobadz 100 monet': kurczak gra i zarabia na konto uzytkownika */
+  const ea=/^(zdob[ąa]d[źz]|zar[óo]b|nazbieraj|uzbieraj|zbierz|wygraj)\s+(?:mi\s+|dla mnie\s+)?(\d{1,6})?\s*mone/.exec(t);
+  if(ea){const pg=PAGES.find(x=>x[1].startsWith('#graj/')&&x[0].test(t));return{earn:+ea[2]||50,id:pg?pg[1].slice(6):'proca',name:pg?pg[2]:'Kurczak strzelec'}}
   const wr=/^\s*(?:(?:prosz[ęe]|hej),?\s+)?(?:(?:daj|poka[żz]|otw[óo]rz)\s+podgl[ąa]d\s+i\s+)?(?:napisz|wy[śs]lij)\s+(?:wiadomo[śs][ćc]\s+)?(?:do\s+)?(?:ch\w*ken\s*ai|kurczaka(?:\s+ai)?)\s*[:,]?\s+([\s\S]{1,300})$/i.exec(text);if(wr)return{write:wr[1].trim()};
   if(t.length>60)return null;
   if(/^(po)?(myszkuj|zwiedzaj|zwied[źz]|rozejrzyj si[ęe]|przejrzyj stron|obejrzyj stron)/.test(t)){const pg=PAGES.find(x=>x[0].test(t)&&!x[1].startsWith('#graj/')&&x[1]!='#ai');return{browse:pg?pg[1].slice(1):''}}
