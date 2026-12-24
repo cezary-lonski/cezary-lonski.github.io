@@ -36,14 +36,16 @@ function caught(raw,how){let fake=null;try{fake=parse(raw)}catch(e){try{fake=JSO
   const n=v=>Math.max(0,Number(v)||0),dc=fake?Math.max(0,n(fake.c)-S.c):0,dt=fake?Math.max(0,n(fake.t)-S.t):0;
   S.m=1;S.k=(S.k||0)+1;S.arr={c:dc,t:dt,how:how||'komenda w konsoli przeglądarki'};write();setTimeout(police,0)}
 /* strazniki: co sekunde porownanie zapisu z lustrem */
-function guard(){const raw=lget(KEY),good=mirrored();if(good&&raw===good)return;if(!good&&!raw)return;load();pill();ls.forEach(f=>f())}
+let odd=null;
+function guard(){const raw=lget(KEY),good=mirrored();if(good&&raw===good||!good&&!raw){odd=null;return}
+  if(odd!==raw){odd=raw;setTimeout(guard,400);return}odd=null;load();pill();ls.forEach(f=>f())}
 function police(){if(!S.arr||!window.POLICJA||window.top!==window)return;
   if(document.readyState=='loading'){document.addEventListener('DOMContentLoaded',police,{once:true});return}
   POLICJA.arrest({...S.arr,fine:FINE*Math.min(S.k||1,10),llm:offReady()&&navigator.gpu?judge:null},fine=>{delete S.arr;S.fine=(S.fine||0)+fine;save()})}
 async function judge(msgs,system){const e=await offEngine();const r=await e.chat.completions.create({messages:[{role:'system',content:system},...msgs],temperature:.6,max_tokens:140});return((r.choices[0]||{}).message||{}).content||''}
-function save(){const raw=lget(KEY),good=mirrored();if(good&&raw!==good){load();pill();ls.forEach(f=>f());return}write();pill();ls.forEach(f=>f())}
+function save(){write();pill();ls.forEach(f=>f())}
 const ls=[];load();
-addEventListener('storage',e=>{if(e.key==KEY){load();pill();ls.forEach(f=>f());police()}});
+addEventListener('storage',e=>{if(e.key==KEY){guard();const good=mirrored();if(good&&lget(KEY)===good){S=read(parse(good));pill();ls.forEach(f=>f());police()}}});
 setInterval(guard,1000);
 /* policje dolacza ten plik, nie index.html: zapis z edytora strony (?edit) nie moze jej zgubic */
 if(!window.POLICJA){const p=document.createElement('script');p.src=(document.currentScript.src||'kurczaki.js').replace(/kurczaki\.js.*$/,'policja.js');p.onload=()=>{pill();police()};document.head.append(p)}
@@ -185,6 +187,7 @@ body:has(#lk:not([hidden])) #ckp{margin-right:72px}
 .ckplay .ckbarrow{margin:0 0 8px}.ckplay .stage{position:relative;max-width:560px;margin:0 auto}.ckplay .lock{position:absolute;inset:0;z-index:2}.ckplay .lock[hidden]{display:none}
 .ckplay.big{position:fixed;inset:0;z-index:1000;margin:0;border-radius:0;display:flex;flex-direction:column;justify-content:center;overflow-x:hidden;overflow-y:auto;background:var(--bg,#14151F)}
 .ckplay.big .ckbarrow{justify-content:center;flex:none}.ckplay.big .stage{width:min(96vw,calc((100vh - 130px)*1.777));max-width:none;flex:none}
+.cktalk{display:flex;gap:8px;width:100%;max-width:760px;margin:8px auto 0;flex:none}.cktalk input{flex:1;min-width:0}
 .ckchips{display:flex;gap:8px;overflow-x:auto;padding:2px 2px 8px;margin-bottom:4px;scrollbar-width:thin}
 .ckchip{flex:none;display:inline-flex;align-items:center;background:var(--card);border:1.5px solid var(--ln);border-radius:999px;color:var(--tx);font:700 14px var(--F);transition:border-color .15s,background .15s}
 .ckchip:hover{border-color:var(--acc)}.ckchip button{border:0;background:none;color:inherit;font:inherit;cursor:pointer}.ckchip .t{padding:8px 14px;max-width:180px;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
@@ -401,8 +404,32 @@ CHK.pageAI=function(m){m.innerHTML='';
     d.fit=()=>{const W=stage.clientWidth;if(W){fr.style.transform='scale('+W/1100+')';stage.style.height=Math.round(690*W/1100)+'px'}};
     bar.append(name,take,big,mkb('Zamknij','bt w',closePlay));d.append(bar,stage,log);playBox.append(d);label();d.fit();if(window.ResizeObserver)new ResizeObserver(d.fit).observe(stage);
     const wait=ms=>new Promise(r=>setTimeout(r,ms));
-    /* czeka, az kurczak znow ma kontrole; false = podglad zamkniety */
-    const go2=async ms=>{await wait(ms);while(d.isConnected&&!bot)await wait(300);return d.isConnected};
+    /* czeka, az kurczak znow ma kontrole; false = podglad zamkniety albo czat dal inne zadanie */
+    let stop=false,ctl=null;
+    const go2=async ms=>{await wait(ms);while(d.isConnected&&!bot&&!stop)await wait(300);return d.isConnected&&!stop};
+    /* czat w podgladzie: polecenia wykonuja sie w tej samej ramce */
+    const talk=document.createElement('form');talk.className='cktalk';const say=document.createElement('input');say.placeholder='Napisz do kurczaka, np. „wejdź w Obronę kurnika i zagraj”';say.maxLength=200;const sendB=mkb('Wyślij','bt',null);talk.append(say,sendB);d.append(talk);
+    const halt=()=>{stop=true;done=true;bot=true;label();name.textContent='Kurczak czeka na polecenia 🐔';shield.hidden=true;const c=fr.contentDocument.querySelector('img[src$="chicken-ai.png"][style*="fixed"]');if(c)c.remove()};
+    const playHere=id=>{const win=fr.contentWindow,gm=(win.GRY||[]).find(x=>x.id==id);if(!gm)return false;halt();const m=fr.contentDocument.querySelector('main');m.innerHTML='';const g=fr.contentDocument.createElement('div');g.style.cssText='max-width:720px;margin:0 auto';m.append(g);
+      ctl={bot:true};gm.run(g,ctl);win.scrollTo(0,0);name.textContent=gm.name+' · gra kurczak 🐔';shield.hidden=false;take.textContent='Przejmij kontrolę';done=false;return true};
+    take.onclick=()=>{if(ctl){ctl.bot=!ctl.bot;shield.hidden=!ctl.bot;take.textContent=ctl.bot?'Przejmij kontrolę':'Oddaj kontrolę';name.textContent=ctl.bot?'Gra kurczak 🐔':'Grasz Ty';note(ctl.bot?'Kurczak przejmuje grę':'Przejęto kontrolę')}else{bot=!bot;note(bot?'Kurczak wraca do myszkowania':'Przejęto kontrolę');label()}take.blur()};
+    /* gra, ktora akurat jest na ekranie ramki albo o ktorej byla mowa */
+    let seen='';const here=()=>{const h=fr.contentWindow.location.hash.match(/^#graj\/(\w+)/);return h?h[1]:seen};
+    const obey=async text=>{const t=text.toLowerCase().replace(/[.!?]+$/,''),pg=PAGES.find(x=>x[0].test(t));
+      const id=pg&&pg[1].startsWith('#graj/')?pg[1].slice(6):/(t[ęea] gr|w ni[ąa]|w to\b|^z?agraj$)/.test(t)?here():'';
+      if(/^(stop|st[óo]j|przesta[ńn]|zatrzymaj)/.test(t)){halt();return'Stoję. Czekam na polecenia.'}
+      if(/(myszkuj|zwiedzaj|rozejrzyj)/.test(t)){setTimeout(()=>browse(''),600);return'Idę dalej myszkować.'}
+      if(id&&/(z?agra|graj|p?okona|strzel|wygraj|bro[ńn]|walnij|uciek|pobij|zabij)/.test(t)){seen=id;return playHere(id)?'Gram!':'Nie mogę teraz uruchomić tej gry.'}
+      if(pg&&/^(wejd[źz]|otw[óo]rz|przejd[źz]|id[źz]|poka[żz]|w[łl][ąa]cz)/.test(t)){halt();ctl=null;if(pg[1].startsWith('#graj/'))seen=pg[1].slice(6);fr.contentWindow.location.hash=pg[1];return'Otwieram: '+pg[2]}
+      if(/(z?agra|graj)/.test(t))return'W którą grę? Mam: '+GAMES.map(g=>g[1]).join(', ')+'.';
+      if(S.t<Math.max(1,CHK.cost(text.length)))return'Nie masz tylu tokenów.';
+      try{const r=await ask([{role:'user',text}]);CHK.pay(text.length);const act=ACT.exec(r.text||'');
+        if(!act)return r.text||'(brak odpowiedzi)';const kind=act[1].toUpperCase(),arg=(act[2]||'').trim();
+        if(kind=='GRA')return playHere(arg.toLowerCase())?'Gram!':'Nie wiem, w którą grę mam zagrać.';
+        if(kind=='ZWIEDZAJ'){setTimeout(()=>browse(''),600);return'Idę myszkować.'}
+        setTimeout(()=>visit(arg),600);return'Piszę na swojej stronie: „'+arg+'”'}
+      catch(e){return e.message=='OFFNOMODEL'?'Na to potrzebuję modelu: kliknij „Pobierz model” u góry.':'Nie udało mi się odpowiedzieć.'}};
+    talk.onsubmit=async e=>{e.preventDefault();const text=say.value.trim();if(!text||sendB.disabled||!fr.contentDocument)return;say.value='';sendB.disabled=true;note('Ty: '+text);note('Kurczak: '+await obey(text));sendB.disabled=false;say.focus()};
     fr.onload=async()=>{fr.onload=null;const doc=fr.contentDocument,win=fr.contentWindow;if(!doc)return;
       const cur=doc.createElement('img');cur.src='img/ck/chicken-ai.png';cur.alt='';cur.style.cssText='position:fixed;left:520px;top:320px;width:56px;height:56px;object-fit:contain;z-index:99999;pointer-events:none;transition:left .7s,top .7s,transform .15s;filter:drop-shadow(0 4px 6px #0008)';doc.body.append(cur);
       const point=async el=>{el.scrollIntoView({block:'nearest'});const r=el.getBoundingClientRect();cur.style.left=r.left+r.width*.6+'px';cur.style.top=r.top+r.height*.4+'px';if(!await go2(850))return false;el.style.outline='3px solid #f6c21a';cur.style.transform='scale(.8)';await wait(180);cur.style.transform='';setTimeout(()=>el.style.outline='',600);return d.isConnected};
@@ -417,7 +444,7 @@ CHK.pageAI=function(m){m.innerHTML='';
         const items=[...doc.querySelectorAll('main a[href^="#gry/"], main a[href^="#graj/"], main a[href^="#minecraft/"]')].filter(a=>a.offsetParent);
         if(items.length){const it=items[Math.random()*items.length|0];const href=it.getAttribute('href');if(!await point(it))return;win.location.hash=href;if(!await go2(900))return;note('Zaglądam do: '+(head()||href));
           win.scrollTo({top:300,behavior:'smooth'});if(!await go2(1500))return}}
-      done=true;note('Koniec zwiedzania. Niczego nie kupiłem ani nie pobrałem.');label()};
+      if(stop)return;done=true;note('Koniec zwiedzania. Niczego nie kupiłem ani nie pobrałem.');label()};
     d.scrollIntoView({block:'nearest'})}
   /* swoja strona: kurczak przechodzi wstep jak nowy uzytkownik i wpisuje wiadomosc na czacie */
   function visit(text){closePlay();playBox.innerHTML='';
@@ -435,8 +462,11 @@ CHK.pageAI=function(m){m.innerHTML='';
       const cur=doc.createElement('img');cur.src='img/ck/chicken-ai.png';cur.alt='';cur.style.cssText='position:fixed;left:520px;top:320px;width:56px;height:56px;object-fit:contain;z-index:99999;pointer-events:none;transition:left .7s,top .7s;filter:drop-shadow(0 4px 6px #0008)';doc.body.append(cur);
       const click=async e=>{e.scrollIntoView({block:'nearest'});const r=e.getBoundingClientRect();cur.style.left=r.left+r.width*.6+'px';cur.style.top=r.top+r.height*.4+'px';await wait(850);if(d.isConnected)e.click();await wait(500)};
       note('Otwieram swoją stronę');
-      for(let i=0;i<2;i++){const next=await find(()=>doc.querySelector('.ckarr[title="Dalej"]'));if(!next)return;await click(next)}
-      const free=await find(()=>[...doc.querySelectorAll('.ckplans button')].find(b=>b.textContent=='Wybierz Free'));if(!free)return;note('Wybieram Plan Free');await click(free);
+      /* przez wstep: klika to, co akurat widac, az pojawi sie czat; nieudane klikniecie po prostu ponawia */
+      for(let i=0;i<12&&d.isConnected&&!doc.querySelector('.ckin textarea');i++){
+        const e=await find(()=>[...doc.querySelectorAll('.ckplans button')].find(b=>b.textContent=='Wybierz Free')||doc.querySelector('.ckarr[title="Dalej"]')||doc.querySelector('.ckin textarea'));
+        if(!e)break;if(e.matches('textarea'))break;if(e.textContent=='Wybierz Free')note('Wybieram Plan Free');await click(e)}
+      if(d.isConnected&&!doc.querySelector('.ckin textarea'))note('Utknąłem na wstępie. Zamknij podgląd i poproś jeszcze raz.');
       const ta=await find(()=>doc.querySelector('.ckin textarea'));if(!ta)return;await click(ta);note('Piszę: '+text);
       for(const ch of text){if(!d.isConnected)return;ta.value+=ch;await wait(45)}
       await click(doc.querySelector('.ckin button'));note('Wysłane')};
