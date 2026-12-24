@@ -1,7 +1,7 @@
 /* Chicken Studio: monetki, Chicken tokeny, Chicken Shop i chatbot Chicken AI.
    Monetki zdobywa sie w grach, w sklepie wymienia sie je na tokeny (100 monetek = 1 token) i jednorazowe dodatki do gier.
    Tokeny wydaje sie na rozmowe z Chicken AI: 1 token za kazde 100 znakow napisanych przez uzytkownika (tez offline).
-   Stan jest zapisany w przegladarce i podpisany sumą kontrolną: reczna edycja salda w DevTools resetuje konto.
+   Stan jest zapisany w przegladarce i podpisany sumą kontrolną: reczna edycja salda w DevTools sciaga kurza policje (policja.js): dodane monety znikaja i jest mandat.
    (Bez serwera nie da sie zabezpieczyc tego w 100%, to ochrona przed przypadkowym i prostym oszukiwaniem.) */
 (function(){
 'use strict';
@@ -14,14 +14,34 @@ const h53=s=>{let a=0xdeadbeef,b=0x41c6ce57;for(let i=0;i<s.length;i++){const c=
 const b64=s=>btoa(unescape(encodeURIComponent(s))),unb64=s=>decodeURIComponent(escape(atob(s)));
 const START_T=50,START_C=100,PER_TOKEN=100;
 const NEW=()=>({c:START_C,t:START_T,own:{},dl:{},w:{},n:0,ch:0,v:2});
-let S=NEW(),tampered=false;
-function load(){try{const raw=localStorage.getItem(KEY);if(!raw)return;const i=raw.lastIndexOf('.'),body=raw.slice(0,i),sig=raw.slice(i+1);
-  if(h53(body+SALT)!==sig)throw 0;const o=JSON.parse(unb64(body));S={...NEW(),...o};
-  /* konta sprzed zmiany dostaja jednorazowo co najmniej stan startowy */
-  if(!o.v){S.c=Math.max(S.c,START_C);S.t=Math.max(S.t,START_T)}}catch(e){if(localStorage.getItem(KEY)){tampered=true}S=NEW()}}
-function save(){S.n++;const body=b64(JSON.stringify(S));try{localStorage.setItem(KEY,body+'.'+h53(body+SALT))}catch(e){}pill();ls.forEach(f=>f())}
+let S=NEW();
+/* lustro: kopia ostatniego zapisu zrobionego przez gre. Saldo inne niz w lustrze = ktos zmienil je recznie (komenda) */
+const MIRROR='ck_lustro',FINE=500;
+const seal=raw=>raw+'~'+h53(SALT+raw+SALT);
+const parse=raw=>{const i=raw.lastIndexOf('.'),body=raw.slice(0,i);if(h53(body+SALT)!==raw.slice(i+1))throw 0;return JSON.parse(unb64(body))};
+const lget=k=>{try{return localStorage.getItem(k)}catch(e){return null}};
+function mirrored(){const m=lget(MIRROR);if(!m)return null;const raw=m.slice(0,m.lastIndexOf('~'));return seal(raw)===m?raw:null}
+function write(){S.n++;const body=b64(JSON.stringify(S)),raw=body+'.'+h53(body+SALT);try{localStorage.setItem(MIRROR,seal(raw));localStorage.setItem(KEY,raw)}catch(e){}}
+const read=o=>{const s={...NEW(),...o};/* konta sprzed zmiany dostaja jednorazowo co najmniej stan startowy */
+  if(!o.v){s.c=Math.max(s.c,START_C);s.t=Math.max(s.t,START_T)}return s};
+function load(){const raw=lget(KEY),good=mirrored();
+  if(good){S=read(parse(good));if(raw===good)return;if(raw===null){write();return}caught(raw);return}
+  if(!raw){S=NEW();S.m=1;write();return}
+  try{const o=parse(raw);S=read(o);if(o.m)caught(raw);else{S.m=1;write()}}catch(e){S=NEW();caught(raw)}}
+/* zlapany: wraca ostatni uczciwy stan, a sprawa zostaje zapisana do konca przesluchania (odswiezenie nic nie da) */
+function caught(raw,how){let fake=null;try{fake=parse(raw)}catch(e){try{fake=JSON.parse(unb64(raw.slice(0,raw.lastIndexOf('.'))))}catch(x){}}
+  const n=v=>Math.max(0,Number(v)||0),dc=fake?Math.max(0,n(fake.c)-S.c):0,dt=fake?Math.max(0,n(fake.t)-S.t):0;
+  S.m=1;S.k=(S.k||0)+1;S.arr={c:dc,t:dt,how:how||'komenda w konsoli przeglądarki'};write();setTimeout(police,0)}
+/* strazniki: co sekunde porownanie zapisu z lustrem */
+function guard(){const raw=lget(KEY),good=mirrored();if(good&&raw===good)return;if(!good&&!raw)return;load();pill();ls.forEach(f=>f())}
+function police(){if(!S.arr||!window.POLICJA||window.top!==window)return;
+  if(document.readyState=='loading'){document.addEventListener('DOMContentLoaded',police,{once:true});return}
+  POLICJA.arrest({...S.arr,fine:FINE*Math.min(S.k||1,10),llm:offReady()&&navigator.gpu?judge:null},fine=>{delete S.arr;S.fine=(S.fine||0)+fine;save()})}
+async function judge(msgs,system){const e=await offEngine();const r=await e.chat.completions.create({messages:[{role:'system',content:system},...msgs],temperature:.6,max_tokens:140});return((r.choices[0]||{}).message||{}).content||''}
+function save(){const raw=lget(KEY),good=mirrored();if(good&&raw!==good){load();pill();ls.forEach(f=>f());return}write();pill();ls.forEach(f=>f())}
 const ls=[];load();
-addEventListener('storage',e=>{if(e.key==KEY){load();pill();ls.forEach(f=>f())}});
+addEventListener('storage',e=>{if(e.key==KEY){load();pill();ls.forEach(f=>f());police()}});
+setInterval(guard,1000);
 
 /* ---------- sklep: dodatki do gier ---------- */
 const GAMES=[['lis','Walnij lisa'],['proca','Kurczak strzelec'],['ucieczka','Ucieczka przed lisem'],['liga','Kurza Liga'],['waz','Ziarenko po ziarenku'],['kurnik','Obrona kurnika'],['football','Chicken Football'],['pingpong','Chicken Ping Pong']];
@@ -67,16 +87,19 @@ const CHK={
   get coins(){return S.c},get tokens(){return S.t},count:id=>+S.own[id]||0,
   /* start rozgrywki: zuzywa po 1 sztuce kazdego posiadanego dodatku tej gry i zwraca, ktore dzialaja */
   use(game){const on={},names=[];for(const it of ITEMS)if(it.g==game&&+S.own[it.id]>0){S.own[it.id]=+S.own[it.id]-1;on[it.id]=true;names.push(it.n)}
-    if(names.length){save();toast('Dodatek w grze',names.join(', '))}return on},tampered:()=>tampered,REWARD,TIERN,ITEMS,
+    if(names.length){save();toast('Dodatek w grze',names.join(', '))}return on},REWARD,TIERN,ITEMS,
   coinEl,tokenEl,
   /* nagroda za wygrana: tier 0..3, zabezpieczenie przed spamem (min. 20 s miedzy nagrodami w tej samej grze) */
   /* from = prog juz wyplacony w tej rozgrywce (-1 lub brak = nic): wtedy doplaca tylko roznice */
   win(game,tier,label,from){tier=Math.max(0,Math.min(3,tier|0));const up=from>=0,now=Date.now();S.w=S.w||{};if(!up&&S.w[game]&&now-S.w[game]<20000)return 0;S.w[game]=now;
-    const v=REWARD[tier]-(up?REWARD[from]:0);S.c+=v;save();toast('+'+v+' monetek',(label||'Wygrana')+' · '+TIERN[tier]);return v},
+    if(!GAMES.some(g=>g[0]===game)){caught(lget(KEY)||'','wywołanie CHK.win z konsoli');return 0}
+    const v=REWARD[tier]-(up?REWARD[from]:0),pay=Math.min(v,S.fine||0);if(pay)S.fine-=pay;S.c+=v-pay;save();
+    if(pay&&window.POLICJA){POLICJA.pay(pay);toast('−'+pay+' monetek na mandat',S.fine?'Zostało '+S.fine:'Mandat spłacony!')}
+    if(v>pay)toast('+'+(v-pay)+' monetek',(label||'Wygrana')+' · '+TIERN[tier]);return v},
+  get fine(){return S.fine||0},
   /* koszt wiadomosci: znaki sie sumuja, co pelne 100 schodzi 1 token */
   cost(len){return Math.floor(((S.ch||0)+len)/PER_TOKEN)},
   pay(len){const n=CHK.cost(len);if(S.t<n)return false;S.ch=((S.ch||0)+len)%PER_TOKEN;S.t-=n;save();return true},
-  addTokens(n){S.t+=n;save()},
   buy(id){const it=ITEMS.find(i=>i.id==id);if(!it||S.c<it.p)return false;S.c-=it.p;S.own[id]=(+S.own[id]||0)+1;save();toast('Kupiono: '+it.n,'−'+it.p+' monetek');return true},
   buyTokens(tokens,coins){if(S.c<coins)return false;S.c-=coins;S.t+=tokens;save();toast('+'+tokens+' tokenów','−'+coins+' monetek');return true},
   /* pierwsze pobranie programu = 100 tokenow */
@@ -87,7 +110,7 @@ const CHK={
   /* Pro: codzienne tokeny, raz na dzien kalendarzowy */
   daily(){if(!CHK.isPro())return 0;const d=new Date().toLocaleDateString('sv');if(S.day&&d<=S.day)return 0;S.day=d;S.t+=DAILY;save();toast('+'+DAILY+' tokenów','Codzienne tokeny Pro');return DAILY}
 };
-window.CHK=CHK;
+Object.defineProperty(window,'CHK',{value:CHK});
 
 /* ---------- ui: pigulka w naglowku i toasty ---------- */
 const css=document.createElement('style');css.textContent=`
@@ -180,9 +203,9 @@ body.ckfs .ckplay{padding:5px}body.ckfs .ckplay .ckbarrow{gap:5px;margin-bottom:
 `;document.head.appendChild(css);
 let pl,tt;
 function pill(){if(!pl)return;pl.innerHTML='';const a=document.createElement('span');a.title='Monetki';a.append(coinEl(26,'sys'),String(S.c));
-  const b=document.createElement('span');b.className='t';b.title='Chicken tokeny';b.append(tokenEl(26),String(S.t));pl.append(a,b)}
+  const b=document.createElement('span');b.className='t';b.title='Chicken tokeny';b.append(tokenEl(26),String(S.t));pl.append(a,b);if(window.POLICJA&&window.top===window)POLICJA.badge(S.fine||0)}
 function mount(){const hd=document.querySelector('header');if(!hd||pl)return;pl=document.createElement('a');pl.id='ckp';pl.href='#sklep';hd.append(pl);pill();
-  tt=document.createElement('div');tt.id='cktoast';document.body.append(tt);if(tampered){tampered=false;setTimeout(()=>toast('Wykryto zmianę salda','Konto monetek zostało zresetowane'),600)}}
+  tt=document.createElement('div');tt.id='cktoast';document.body.append(tt);setTimeout(police,0)}
 function toast(a,b){if(!tt)return;
   /* w grze na pelnym ekranie widac tylko element pelnoekranowy, wiec komunikat musi byc w nim */
   const host=document.fullscreenElement||document.body;if(tt.parentNode!==host)host.append(tt);const d=document.createElement('div');d.append(coinEl(30));const w=document.createElement('div');w.style.cssText='background:none;padding:0;box-shadow:none;animation:none;display:block';w.innerHTML=a.replace(/</g,'&lt;')+(b?'<small>'+b.replace(/</g,'&lt;')+'</small>':'');d.append(w);tt.append(d);setTimeout(()=>d.remove(),3800)}
@@ -204,7 +227,7 @@ CHK.pageShop=function(m){m.innerHTML='';const w=document.createElement('div');w.
       ITEMS.filter(i=>i.g==gid).forEach(it=>{const own=+S.own[it.id]||0,d=document.createElement('div');d.className='ckc'+(own?' on':'');d.innerHTML='<b>'+it.i+' '+esc(it.n)+'</b><p>'+esc(it.d)+'</p>';const r=document.createElement('div');r.className='pr';
         const q=document.createElement('span');q.style.cssText='font-size:13px;color:var(--mu)';q.textContent=own?'Masz: '+own+' szt.':'na 1 grę';
         const bt=document.createElement('button');bt.className='bt';bt.append(coinEl(20,'sys'),' '+it.p);bt.style.gap='6px';bt.disabled=S.c<it.p;bt.onclick=()=>CHK.buy(it.id);r.append(q,bt);d.append(r);g.append(d)});w.append(g)}
-    const n=document.createElement('p');n.className='cknote';n.textContent='Dodatki są jednorazowe: po 1 sztuce każdego posiadanego dodatku zużywa się sama na start gry. Saldo jest zapisane w tej przeglądarce i podpisane sumą kontrolną. Zmiana wartości ręcznie resetuje konto.';w.append(n)}
+    const n=document.createElement('p');n.className='cknote';n.textContent='Dodatki są jednorazowe: po 1 sztuce każdego posiadanego dodatku zużywa się sama na start gry. Saldo jest zapisane w tej przeglądarce i podpisane sumą kontrolną. Zmiana wartości ręcznie kończy się wizytą kurzej policji i mandatem.';w.append(n)}
   draw();const f=()=>{if(document.body.contains(w))draw()};ls.push(f)};
 
 /* ---------- strona: Chicken AI (czat) ---------- */
@@ -435,4 +458,5 @@ function command(text){const t=text.toLowerCase().replace(/[.!?]+$/,'').replace(
     return S.c<it.p?{text:'Potrzeba '+it.p+' monetek, a masz '+S.c+'.'}:{text:'Kupić „'+it.n+'” za '+it.p+' monetek?',ok:()=>CHK.buy(it.id)}}
   if(/^(otw[óo]rz|w[łl][ąa]cz|uruchom|przejd[źz]|id[źz]|poka[żz]|chc[ęe] (za)?gra[ćc])(\s|$)/.test(t)){const pg=PAGES.find(x=>x[0].test(t));if(pg)return{text:'Otwieram: '+pg[2]+' 🐔',go:pg[1]}}
   return null}
+Object.freeze(CHK); /* dopiero teraz: wyzej CHK dostaje jeszcze pageShop i pageAI */
 })();
