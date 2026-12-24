@@ -1,21 +1,24 @@
 /* Chicken Studio: monetki, Chicken tokeny, Chicken Shop i chatbot Chicken AI.
-   Monetki zdobywa sie w grach, w sklepie wymienia sie je na tokeny (1 monetka = 2 tokeny) i dodatki do gier.
-   Tokeny wydaje sie na rozmowe z Chicken AI (1 prompt = 1 token, +1 token za kazde 100 linijek kodu w odpowiedzi).
+   Monetki zdobywa sie w grach, w sklepie wymienia sie je na tokeny (100 monetek = 1 token) i jednorazowe dodatki do gier.
+   Tokeny wydaje sie na rozmowe z Chicken AI: 1 token za kazde 100 znakow napisanych przez uzytkownika (tez offline).
    Stan jest zapisany w przegladarce i podpisany sumą kontrolną: reczna edycja salda w DevTools resetuje konto.
    (Bez serwera nie da sie zabezpieczyc tego w 100%, to ochrona przed przypadkowym i prostym oszukiwaniem.) */
 (function(){
 'use strict';
 const SALT='kurczak-2026-złote-jajko',KEY='cpck',REWARD=[50,100,150,200],TIERN=['Łatwy','Normalny','Trudny','HIPER'];
-/* Adres wlasnego proxy (np. Cloudflare Worker z ukrytym kluczem). Gdy pusty, czat prosi o klucz Gemini uzytkownika. */
+/* Adres wlasnego proxy Gemini (np. Cloudflare Worker z ukrytym kluczem) dla planu Chicken. Gdy pusty, Gemini dziala tylko z kluczem wklejonym w trybie edycji (?edit). Plan Pro nie jest na razie pokazywany; planowana cena: 10 000 monetek miesiecznie albo 100 000 rocznie. */
 const PROXY='';
 const h53=s=>{let a=0xdeadbeef,b=0x41c6ce57;for(let i=0;i<s.length;i++){const c=s.charCodeAt(i);a=Math.imul(a^c,2654435761);b=Math.imul(b^c,1597334677)}
   a=Math.imul(a^(a>>>16),2246822507)^Math.imul(b^(b>>>13),3266489909);b=Math.imul(b^(b>>>16),2246822507)^Math.imul(a^(a>>>13),3266489909);
   return(4294967296*(2097151&b)+(a>>>0)).toString(36)};
 const b64=s=>btoa(unescape(encodeURIComponent(s))),unb64=s=>decodeURIComponent(escape(atob(s)));
-const NEW=()=>({c:0,t:20,own:{},dl:{},w:{},n:0});
+const START_T=50,START_C=100,PER_TOKEN=100;
+const NEW=()=>({c:START_C,t:START_T,own:{},dl:{},w:{},n:0,ch:0,v:2});
 let S=NEW(),tampered=false;
 function load(){try{const raw=localStorage.getItem(KEY);if(!raw)return;const i=raw.lastIndexOf('.'),body=raw.slice(0,i),sig=raw.slice(i+1);
-  if(h53(body+SALT)!==sig)throw 0;const o=JSON.parse(unb64(body));S={...NEW(),...o}}catch(e){if(localStorage.getItem(KEY)){tampered=true}S=NEW()}}
+  if(h53(body+SALT)!==sig)throw 0;const o=JSON.parse(unb64(body));S={...NEW(),...o};
+  /* konta sprzed zmiany dostaja jednorazowo co najmniej stan startowy */
+  if(!o.v){S.c=Math.max(S.c,START_C);S.t=Math.max(S.t,START_T)}}catch(e){if(localStorage.getItem(KEY)){tampered=true}S=NEW()}}
 function save(){S.n++;const body=b64(JSON.stringify(S));try{localStorage.setItem(KEY,body+'.'+h53(body+SALT))}catch(e){}pill();ls.forEach(f=>f())}
 const ls=[];load();
 
@@ -38,7 +41,7 @@ const ITEMS=[
  {id:'football_k',g:'football',n:'Mocny kop',d:'Piłka po Twoim kopnięciu leci 15% mocniej.',p:250,i:'⚽'},
  {id:'pingpong_p',g:'pingpong',n:'Większa paletka',d:'Twoja deska jest o 30% dłuższa.',p:200,i:'🏓'},
  {id:'pingpong_s',g:'pingpong',n:'Wolne jajko',d:'Jajko przyspiesza o połowę wolniej.',p:250,i:'🐌'}];
-const PACKS=[[50,25],[100,50],[500,250]];  /* [tokeny, monetki]: 1 monetka = 2 tokeny */
+const PACKS=[[1,100],[5,500],[10,1000]];  /* [tokeny, monetki]: 100 monetek = 1 token */
 
 /* ---------- moneta z wygrawerowana glowa kurczaka ---------- */
 /* Chicken AI: obrazek kurczaka; Chicken System nie ma pliku ikony (to emoji 🐣 z jego kodu), wiec renderujemy je na canvasie */
@@ -59,14 +62,20 @@ const tokenEl=sz=>coinEl(sz,'ai');
 
 /* ---------- API dla gier i strony ---------- */
 const CHK={
-  get coins(){return S.c},get tokens(){return S.t},has:id=>!!S.own[id],tampered:()=>tampered,REWARD,TIERN,ITEMS,
+  get coins(){return S.c},get tokens(){return S.t},count:id=>+S.own[id]||0,
+  /* start rozgrywki: zuzywa po 1 sztuce kazdego posiadanego dodatku tej gry i zwraca, ktore dzialaja */
+  use(game){const on={},names=[];for(const it of ITEMS)if(it.g==game&&+S.own[it.id]>0){S.own[it.id]=+S.own[it.id]-1;on[it.id]=true;names.push(it.n)}
+    if(names.length){save();toast('Dodatek w grze',names.join(', '))}return on},tampered:()=>tampered,REWARD,TIERN,ITEMS,
   coinEl,tokenEl,
   /* nagroda za wygrana: tier 0..3, zabezpieczenie przed spamem (min. 20 s miedzy nagrodami w tej samej grze) */
-  win(game,tier,label){tier=Math.max(0,Math.min(3,tier|0));const now=Date.now();S.w=S.w||{};if(S.w[game]&&now-S.w[game]<20000)return 0;S.w[game]=now;
-    const v=REWARD[tier];S.c+=v;save();toast('+'+v+' monetek',(label||'Wygrana')+' · '+TIERN[tier]);return v},
-  spendTokens(n){if(S.t<n)return false;S.t-=n;save();return true},
+  /* from = prog juz wyplacony w tej rozgrywce (-1 lub brak = nic): wtedy doplaca tylko roznice */
+  win(game,tier,label,from){tier=Math.max(0,Math.min(3,tier|0));const up=from>=0,now=Date.now();S.w=S.w||{};if(!up&&S.w[game]&&now-S.w[game]<20000)return 0;S.w[game]=now;
+    const v=REWARD[tier]-(up?REWARD[from]:0);S.c+=v;save();toast('+'+v+' monetek',(label||'Wygrana')+' · '+TIERN[tier]);return v},
+  /* koszt wiadomosci: znaki sie sumuja, co pelne 100 schodzi 1 token */
+  cost(len){return Math.floor(((S.ch||0)+len)/PER_TOKEN)},
+  pay(len){const n=CHK.cost(len);if(S.t<n)return false;S.ch=((S.ch||0)+len)%PER_TOKEN;S.t-=n;save();return true},
   addTokens(n){S.t+=n;save()},
-  buy(id){const it=ITEMS.find(i=>i.id==id);if(!it||S.own[id]||S.c<it.p)return false;S.c-=it.p;S.own[id]=1;save();toast('Kupiono: '+it.n,'−'+it.p+' monetek');return true},
+  buy(id){const it=ITEMS.find(i=>i.id==id);if(!it||S.c<it.p)return false;S.c-=it.p;S.own[id]=(+S.own[id]||0)+1;save();toast('Kupiono: '+it.n,'−'+it.p+' monetek');return true},
   buyTokens(tokens,coins){if(S.c<coins)return false;S.c-=coins;S.t+=tokens;save();toast('+'+tokens+' tokenów','−'+coins+' monetek');return true},
   /* pierwsze pobranie programu = 100 tokenow */
   download(name){S.dl=S.dl||{};if(S.dl[name])return 0;S.dl[name]=1;S.t+=100;save();toast('+100 tokenów','Pierwsze pobranie: '+name);return 100},
@@ -127,13 +136,22 @@ body:has(#lk:not([hidden])) #ckp{margin-right:72px}
 @keyframes ckbrt{0%,100%{transform:scaleY(1)}50%{transform:scaleY(1.05)}}
 @keyframes ckup{0%{transform:rotate(-12deg)}45%{transform:translateY(-26px) rotate(6deg) scale(1.1)}70%{transform:translateY(-8px) rotate(-3deg)}100%{transform:translateY(0) rotate(0)}}
 .cksl .ckpet{width:192px;height:128px}.ckspr{width:192px;height:128px;background:url(img/ck/sleep.webp) 0 0/768px 512px no-repeat;mix-blend-mode:multiply}
+.ckint{max-width:720px;text-align:center}.ckslide{display:flex;flex-direction:column;align-items:center;gap:12px;background:var(--card);border:2px solid #f6c21a;border-radius:20px;padding:34px 20px;min-height:340px;justify-content:center}
+.ckslide h1{margin:0;font-size:30px}.ckslide p{margin:0;color:var(--mu);font-size:17px}.ckhero{height:150px}.ckslide .ckbal{justify-content:center}
+.ckplans{width:100%;text-align:left}.ckplans ul{margin:0;padding-left:18px;color:var(--mu);font-size:14px;line-height:1.7;flex:1}
+.cknav{display:flex;gap:10px;justify-content:center;align-items:center;margin-top:16px}.cknav i{width:9px;height:9px;border-radius:50%;background:var(--ln)}.cknav i.on{background:var(--acc)}
+.ckarr{width:54px;height:54px;border-radius:50%;border:0;background:var(--acc);color:#fff;font-size:26px;cursor:pointer}
+.ckov{position:fixed;inset:0;z-index:80;background:#0008;display:flex;align-items:center;justify-content:center;padding:16px}.ckov[hidden]{display:none}.ckov .ckset{background:var(--card);max-width:380px;width:100%;text-align:center;border-style:solid}
+.ckplans{max-width:340px;margin:0 auto}
 `;document.head.appendChild(css);
 let pl,tt;
 function pill(){if(!pl)return;pl.innerHTML='';const a=document.createElement('span');a.title='Monetki';a.append(coinEl(26,'sys'),String(S.c));
   const b=document.createElement('span');b.className='t';b.title='Chicken tokeny';b.append(tokenEl(26),String(S.t));pl.append(a,b)}
 function mount(){const hd=document.querySelector('header');if(!hd||pl)return;pl=document.createElement('a');pl.id='ckp';pl.href='#sklep';hd.append(pl);pill();
   tt=document.createElement('div');tt.id='cktoast';document.body.append(tt);if(tampered){tampered=false;setTimeout(()=>toast('Wykryto zmianę salda','Konto monetek zostało zresetowane'),600)}}
-function toast(a,b){if(!tt)return;const d=document.createElement('div');d.append(coinEl(30));const w=document.createElement('div');w.style.cssText='background:none;padding:0;box-shadow:none;animation:none;display:block';w.innerHTML=a.replace(/</g,'&lt;')+(b?'<small>'+b.replace(/</g,'&lt;')+'</small>':'');d.append(w);tt.append(d);setTimeout(()=>d.remove(),3800)}
+function toast(a,b){if(!tt)return;
+  /* w grze na pelnym ekranie widac tylko element pelnoekranowy, wiec komunikat musi byc w nim */
+  const host=document.fullscreenElement||document.body;if(tt.parentNode!==host)host.append(tt);const d=document.createElement('div');d.append(coinEl(30));const w=document.createElement('div');w.style.cssText='background:none;padding:0;box-shadow:none;animation:none;display:block';w.innerHTML=a.replace(/</g,'&lt;')+(b?'<small>'+b.replace(/</g,'&lt;')+'</small>':'');d.append(w);tt.append(d);setTimeout(()=>d.remove(),3800)}
 const esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
 if(document.readyState=='loading')document.addEventListener('DOMContentLoaded',mount);else mount();
 /* pierwsze pobranie programu: kazdy link do pliku z folderu pliki/ albo z atrybutem download */
@@ -144,15 +162,15 @@ document.addEventListener('click',e=>{const a=e.target.closest&&e.target.closest
 CHK.pageShop=function(m){m.innerHTML='';const w=document.createElement('div');w.className='ckw';m.append(w);
   function draw(){w.innerHTML='';const hd=document.createElement('div');hd.className='ckh';hd.innerHTML='<h1>Chicken Shop</h1>';const bal=document.createElement('div');bal.className='ckbal';
     const a=document.createElement('span');a.append(coinEl(34,'sys'),S.c+' monetek');const b=document.createElement('span');b.append(tokenEl(34),S.t+' tokenów');bal.append(a,b);hd.append(bal);w.append(hd);
-    const p=document.createElement('p');p.style.color='var(--mu)';p.textContent='Monetki zdobywasz za wygrane w grach: Łatwy 50, Normalny 100, Trudny 150, HIPER 200. Pierwsze pobranie każdego programu daje 100 tokenów. 1 monetka = 2 tokeny.';w.append(p);
+    const p=document.createElement('p');p.style.color='var(--mu)';p.textContent='Monetki zdobywasz za wygrane w grach: Łatwy 50, Normalny 100, Trudny 150, HIPER 200. Pierwsze pobranie każdego programu daje 100 tokenów. 100 monetek = 1 token, a 1 token to 100 napisanych znaków.';w.append(p);
     const h1=document.createElement('h2');h1.className='cks';h1.append(tokenEl(26),' Chicken tokeny');w.append(h1);const g1=document.createElement('div');g1.className='ckg';
-    PACKS.forEach(([t,c])=>{const d=document.createElement('div');d.className='ckc';d.innerHTML='<b>'+t+' tokenów</b><p>'+t+' rozmów z Chicken AI.</p>';const r=document.createElement('div');r.className='pr';
+    PACKS.forEach(([t,c])=>{const d=document.createElement('div');d.className='ckc';d.innerHTML='<b>Tokeny: '+t+'</b><p>'+t*PER_TOKEN+' znaków do Chicken AI.</p>';const r=document.createElement('div');r.className='pr';
       const bt=document.createElement('button');bt.className='bt';bt.append(coinEl(20,'sys'),' '+c);bt.style.gap='6px';bt.disabled=S.c<c;bt.onclick=()=>{CHK.buyTokens(t,c)};r.append(bt);d.append(r);g1.append(d)});w.append(g1);
     for(const[gid,gn]of GAMES){const h=document.createElement('h2');h.className='cks';h.textContent=gn;w.append(h);const g=document.createElement('div');g.className='ckg';
-      ITEMS.filter(i=>i.g==gid).forEach(it=>{const own=!!S.own[it.id],d=document.createElement('div');d.className='ckc'+(own?' on':'');d.innerHTML='<b>'+it.i+' '+esc(it.n)+'</b><p>'+esc(it.d)+'</p>';const r=document.createElement('div');r.className='pr';
-        const bt=document.createElement('button');bt.className='bt'+(own?' w':'');if(own)bt.textContent='Kupione ✓';else{bt.append(coinEl(20,'sys'),' '+it.p);bt.style.gap='6px';bt.disabled=S.c<it.p}
-        bt.disabled=own||S.c<it.p;bt.onclick=()=>CHK.buy(it.id);r.append(bt);d.append(r);g.append(d)});w.append(g)}
-    const n=document.createElement('p');n.className='cknote';n.textContent='Saldo jest zapisane w tej przeglądarce i podpisane sumą kontrolną. Zmiana wartości ręcznie resetuje konto.';w.append(n)}
+      ITEMS.filter(i=>i.g==gid).forEach(it=>{const own=+S.own[it.id]||0,d=document.createElement('div');d.className='ckc'+(own?' on':'');d.innerHTML='<b>'+it.i+' '+esc(it.n)+'</b><p>'+esc(it.d)+'</p>';const r=document.createElement('div');r.className='pr';
+        const q=document.createElement('span');q.style.cssText='font-size:13px;color:var(--mu)';q.textContent=own?'Masz: '+own+' szt.':'na 1 grę';
+        const bt=document.createElement('button');bt.className='bt';bt.append(coinEl(20,'sys'),' '+it.p);bt.style.gap='6px';bt.disabled=S.c<it.p;bt.onclick=()=>CHK.buy(it.id);r.append(q,bt);d.append(r);g.append(d)});w.append(g)}
+    const n=document.createElement('p');n.className='cknote';n.textContent='Dodatki są jednorazowe: po 1 sztuce każdego posiadanego dodatku zużywa się sama na start gry. Saldo jest zapisane w tej przeglądarce i podpisane sumą kontrolną. Zmiana wartości ręcznie resetuje konto.';w.append(n)}
   draw();const f=()=>{if(document.body.contains(w))draw()};ls.push(f)};
 
 /* ---------- strona: Chicken AI (czat) ---------- */
@@ -165,52 +183,75 @@ const codeLines=t=>{let n=0;t.replace(/```[^\n]*\n([\s\S]*?)```/g,(_,c)=>{n+=c.s
 let hist=[];try{hist=JSON.parse(sessionStorage.getItem('ck_chat'))||[]}catch(e){}
 /* ---------- limit Gemini (kurczak idzie spac) i tryb offline (WebLLM) ---------- */
 const OFFMODEL='Qwen2.5-1.5B-Instruct-q4f16_1-MLC',OFFLIB='https://esm.run/@mlc-ai/web-llm';
-const lim=s=>{const e=new Error('LIMIT');e.wait=Math.max(5,Math.min(3600,Math.ceil(s||60)));return e};
-function retrySecs(j){try{const d=((j.error||{}).details||[]).find(x=>/RetryInfo/.test(x['@type']||''));if(d&&d.retryDelay)return parseFloat(d.retryDelay);
-  const m=/retry in ([\d.]+)s/i.exec((j.error||{}).message||'');if(m)return parseFloat(m[1])}catch(e){}return 60}
+const lim=()=>{const e=new Error('LIMIT');e.wait=90;return e};
 let OFF=null;const offReady=()=>localStorage.getItem('ck_off')==OFFMODEL;
 async function offEngine(onp){if(OFF)return OFF;if(!navigator.gpu)throw new Error('NOGPU');const wl=await import(OFFLIB);
   OFF=await wl.CreateMLCEngine(OFFMODEL,{initProgressCallback:p=>onp&&onp(p)});localStorage.setItem('ck_off',OFFMODEL);return OFF}
 async function askOffline(msgs,onp){const e=await offEngine(onp);
   const r=await e.chat.completions.create({messages:[{role:'system',content:SYS},...msgs.map(x=>({role:x.role=='user'?'user':'assistant',content:x.text}))],temperature:.7,max_tokens:700});
   return r.choices[0].message.content||''}
-async function askOnline(msgs){const cfg=(()=>{try{return JSON.parse(localStorage.getItem('ck_ai'))||{}}catch(e){return{}}})();
+/* klucz Gemini wklejany raz w trybie edycji; zostaje tylko w tej przegladarce */
+const gkey=()=>{try{return JSON.parse(localStorage.getItem('ck_ai')).key||''}catch(e){return''}};
+async function askOnline(msgs){
   if(PROXY){const r=await fetch(PROXY,{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({system:SYS,messages:msgs})});
-    if(r.status==429)throw lim(+r.headers.get('retry-after')||60);if(!r.ok)throw new Error('Serwer odpowiedział błędem '+r.status);const j=await r.json();return j.text||j.reply||''}
-  if(!cfg.key)throw new Error('NOKEY');
+    if(r.status==429)throw lim();if(!r.ok)throw new Error('Serwer odpowiedział błędem '+r.status);const j=await r.json();return j.text||j.reply||''}
   const body={systemInstruction:{parts:[{text:SYS}]},contents:msgs.map(x=>({role:x.role=='user'?'user':'model',parts:[{text:x.text}]}))};
-  const r=await fetch('https://generativelanguage.googleapis.com/v1beta/models/'+(cfg.model||'gemini-2.5-flash')+':generateContent?key='+encodeURIComponent(cfg.key),{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify(body)});
-  const j=await r.json();if(r.status==429||(j.error&&j.error.status=='RESOURCE_EXHAUSTED'))throw lim(retrySecs(j));
+  const r=await fetch('https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent',{method:'POST',headers:{'content-type':'application/json','x-goog-api-key':gkey()},body:JSON.stringify(body)});
+  const j=await r.json();if(r.status==429||(j.error&&j.error.status=='RESOURCE_EXHAUSTED'))throw lim();
   if(!r.ok)throw new Error((j.error&&j.error.message)||'Błąd '+r.status);
   const t=(((j.candidates||[])[0]||{}).content||{}).parts;return t?t.map(p=>p.text||'').join(''):'(brak odpowiedzi)'}
-/* online: Gemini; bez internetu (albo gdy siec padnie): lokalny model WebLLM, o ile jest pobrany. Offline = bez kosztu tokenow. */
-function hasGemini(){if(PROXY)return true;try{return!!JSON.parse(localStorage.getItem('ck_ai')).key}catch(e){return false}}
+const usesGemini=()=>!!(PROXY||gkey());
+/* z kluczem (albo proxy): Gemini; bez niego (i bez internetu albo przy awarii): lokalny model WebLLM */
 async function ask(msgs,onp){
-  if(navigator.onLine===false){if(!offReady())throw new Error('OFFNOMODEL');return{text:await askOffline(msgs,onp),offline:true}}
-  /* bez Gemini (brak klucza, zly klucz, awaria) odpowiada model offline; limit = kurczak idzie spac */
-  if(!hasGemini()&&offReady())return{text:await askOffline(msgs,onp),offline:true};
-  try{return{text:await askOnline(msgs)}}
-  catch(e){if(e.message=='LIMIT')throw e;if(offReady())return{text:await askOffline(msgs,onp),offline:true};if(e instanceof TypeError)throw new Error('NONET');throw e}}
-CHK.pageAI=function(m){m.innerHTML='';const w=document.createElement('div');w.className='ckw';m.append(w);
+  if(usesGemini()&&navigator.onLine!==false){
+    try{return{text:await askOnline(msgs)}}
+    catch(e){if(e.message=='LIMIT'||!offReady()){if(e instanceof TypeError)throw new Error('NONET');throw e}}}
+  if(!offReady())throw new Error('OFFNOMODEL')
+  return{text:await askOffline(msgs,onp),offline:true}}
+function intro(m,done){let k=0;const w=document.createElement('div');w.className='ckw ckint';m.append(w)
+  const el=(tag,cls,html)=>{const e=document.createElement(tag);if(cls)e.className=cls;if(html)e.innerHTML=html;return e}
+  function draw(){w.innerHTML='';const c=el('div','ckslide');w.append(c)
+    if(k==0){c.append(el('img','ckhero'),el('h1','','Chatuj z Chicken AI na stronie!'),el('p','','Pobierz WEBLLM w minutę i ciesz się Chicken AI.'));c.querySelector('img').src='img/ck/chicken-ai.png'}
+    if(k==1){c.append(tokenEl(110),el('h1','','Chicken AI używa tokenów'),el('p','','Tokeny kupujesz w Chicken Shop za monetki wygrane w grach.<br>1 token = 100 napisanych znaków.'))
+      const b=el('div','ckbal'),t=el('span'),mo=el('span');t.append(tokenEl(30),START_T+' tokenów');mo.append(coinEl(30,'sys'),START_C+' monetek');b.append(t,mo);c.append(el('p','','Na start masz:'),b)}
+    if(k==2){c.append(el('h1','','Zacznij teraz'));const g=el('div','ckplans');c.append(g)
+      const plan=(name,list,label,on)=>{const d=el('div','ckc','<b>'+name+'</b><ul>'+list.map(x=>'<li>'+x+'</li>').join('')+'</ul>'),bt=el('button','bt');bt.textContent=label;bt.disabled=!on;if(on)bt.onclick=on;d.append(bt);g.append(d)}
+      const go=p=>{localStorage.setItem('ck_plan',p);localStorage.setItem('ck_intro','1');w.remove();done()}
+      plan('Plan Free',['działa na Twoim komputerze (WEBLLM)','trochę wolniejszy','brak codziennych tokenów','gorszy w tworzeniu programów','pobranie: ok. 1,6 GB'],'Wybierz Free',()=>go('free'))}
+    const nav=el('div','cknav');if(k>0){const b=el('button','ckarr','←');b.title='Wstecz';b.onclick=()=>{k--;draw()};nav.append(b)}
+    for(let i=0;i<3;i++)nav.append(el('i',i==k?'on':''))
+    if(k<2){const b=el('button','ckarr','→');b.title='Dalej';b.onclick=()=>{k++;draw()};nav.append(b)}w.append(nav)}
+  draw()}
+CHK.pageAI=function(m){m.innerHTML='';
+  if(!localStorage.getItem('ck_intro')){intro(m,()=>CHK.pageAI(m));return}
+  const w=document.createElement('div');w.className='ckw';m.append(w);
   const hd=document.createElement('div');hd.className='ckh';const im=document.createElement('img');im.src='img/ck/chicken-ai.png';im.style.cssText='height:54px';hd.append(im);const h1=document.createElement('h1');h1.textContent='Chicken AI';hd.append(h1);
   const bal=document.createElement('div');bal.className='ckbal';bal.style.marginLeft='auto';hd.append(bal);w.append(hd);
-  const setBox=document.createElement('div');w.append(setBox);const offBox=document.createElement('div');w.append(offBox);
+  /* pole na klucz Gemini: tylko w trybie edycji */
+  const keyBox=document.createElement('div');w.append(keyBox);
+  function keyUI(){keyBox.innerHTML='';if(!/[?&]edit(=|&|$)/.test(location.search))return;const d=document.createElement('div');d.className='ckset';
+    if(gkey()){d.innerHTML='<b>Klucz Gemini zapisany ✓</b>';const x=document.createElement('button');x.className='bt w';x.textContent='Usuń klucz';x.onclick=()=>{localStorage.removeItem('ck_ai');keyUI();offUI()};d.append(x)}
+    else{d.innerHTML='<b>Klucz API Gemini</b>';const i=document.createElement('input');i.type='password';i.placeholder='Wklej tutaj klucz';const b=document.createElement('button');b.className='bt';b.textContent='Zapisz';
+      b.onclick=()=>{if(i.value.trim()){localStorage.setItem('ck_ai',JSON.stringify({key:i.value.trim()}));keyUI();offUI()}};d.append(i,b)}
+    keyBox.append(d)}
+  const offBox=document.createElement('div');w.append(offBox);
   const chat=document.createElement('div');chat.className='ckchat';const box=document.createElement('div');box.className='ckmsgs';
   const form=document.createElement('div');form.className='ckin';const ta=document.createElement('textarea');ta.placeholder='Napisz wiadomość… (Enter wysyła, Shift+Enter nowa linia)';const go=document.createElement('button');go.className='bt';go.textContent='Wyślij';form.append(ta,go);chat.append(box,form);w.append(chat);
-  const note=document.createElement('p');note.className='cknote';note.textContent='1 wiadomość = 1 token, niezależnie od długości. Bez internetu lub klucza Gemini Chicken AI rozmawia lokalnie (tryb offline, po pobraniu modelu) i nie zabiera tokenów. Chicken AI nie tworzy obrazów ani filmów. Tokeny zdobywasz, grając w gry (monetki → Chicken Shop).';w.append(note);
+  const note=document.createElement('p');note.className='cknote';note.textContent='1 token = 100 napisanych znaków, także offline. Chicken AI nie tworzy obrazów ani filmów. Tokeny kupisz w Chicken Shop za monetki wygrane w grach. ';w.append(note);
+  const again=document.createElement('a');again.href='#ai';again.textContent='Pokaż wstęp';again.onclick=e=>{e.preventDefault();localStorage.removeItem('ck_intro');CHK.pageAI(m)};note.append(again);
   function bl(){bal.innerHTML='';const b=document.createElement('span');b.append(tokenEl(30),S.t+' tokenów');bal.append(b)}
   function add(role,text){const d=document.createElement('div');d.className='ckm '+(role=='user'?'u':'a');d.innerHTML=role=='user'?esc(text).replace(/\n/g,'<br>'):md(text);box.append(d);box.scrollTop=box.scrollHeight;return d}
-  function setup(){setBox.innerHTML='';if(PROXY)return;const cfg=(()=>{try{return JSON.parse(localStorage.getItem('ck_ai'))||{}}catch(e){return{}}})();if(cfg.key)return;
-    const d=document.createElement('div');d.className='ckset';d.innerHTML='<b>'+(offReady()?'Klucz Gemini (opcjonalny)':'Podłącz silnik czatu')+'</b><span style="color:var(--mu);font-size:14px">Strona działa na GitHub Pages (bez serwera), więc czat potrzebuje klucza API Gemini. Wygeneruj darmowy w Google AI Studio i wklej go tutaj. Klucz zostaje tylko w tej przeglądarce.</span>';
-    const i=document.createElement('input');i.type='password';i.placeholder='Klucz API Gemini';const b=document.createElement('button');b.className='bt';b.textContent='Zapisz klucz';b.onclick=()=>{if(i.value.trim()){localStorage.setItem('ck_ai',JSON.stringify({key:i.value.trim()}));setup()}};d.append(i,b);setBox.append(d)}
   /* tryb offline: pobranie modelu raz (przy internecie), potem dziala bez sieci */
   function offUI(){offBox.innerHTML='';const d=document.createElement('div');d.className='ckset';
     if(!navigator.gpu){d.innerHTML='<b>Tryb offline niedostępny</b><span style="color:var(--mu);font-size:14px">Rozmowa bez internetu wymaga przeglądarki z WebGPU (np. aktualny Chrome lub Edge).</span>';offBox.append(d);return}
-    if(offReady()){d.style.borderStyle='solid';d.innerHTML='<b>Tryb offline gotowy ✓</b><span style="color:var(--mu);font-size:14px">Bez klucza Gemini lub bez internetu Chicken AI odpowiada lokalnie na Twoim komputerze, za darmo (wolniej i prościej niż online).</span>';offBox.append(d);return}
-    d.innerHTML='<b>Tryb offline (opcjonalny)</b><span style="color:var(--mu);font-size:14px">Pobierz model jednorazowo (ok. 1,6 GB, wymaga internetu i chwili cierpliwości). Potem Chicken AI odpowie nawet w trybie samolotowym.</span>';
-    const bt=document.createElement('button');bt.className='bt';bt.textContent='Pobierz model offline';const bar=document.createElement('div');bar.className='ckbar';bar.hidden=true;const bi=document.createElement('div');bar.append(bi);const tx=document.createElement('span');tx.style.cssText='font-size:13px;color:var(--mu)';
-    bt.onclick=async()=>{bt.disabled=true;bar.hidden=false;try{await offEngine(p=>{bi.style.width=Math.round((p.progress||0)*100)+'%';tx.textContent=p.text||''});offUI();setup()}catch(e){bt.disabled=false;tx.textContent=e.message=='NOGPU'?'Brak WebGPU w tej przeglądarce.':'Nie udało się pobrać: '+e.message}};
-    d.append(bt,bar,tx);offBox.append(d)}
+    if(offReady()||usesGemini())return;  /* model juz pobrany: nic nie pokazujemy */
+    d.innerHTML='<b style="font-size:20px">Pobierz ten model</b><span style="color:var(--mu);font-size:14px">Pobierasz go tylko 1 raz (ok. 1,6 GB). Czas zależy od internetu. Potem Chicken AI działa nawet w trybie samolotowym.</span>';
+    const bt=document.createElement('button');bt.className='bt ckdl';bt.textContent='Pobierz';const bar=document.createElement('div');bar.className='ckbar';bar.hidden=true;const bi=document.createElement('div');bar.append(bi);const tx=document.createElement('span');tx.style.cssText='font-size:13px;color:var(--mu)';
+    bt.onclick=async()=>{bt.disabled=true;bar.hidden=false;try{await offEngine(p=>{bi.style.width=Math.round((p.progress||0)*100)+'%';tx.textContent=p.text||''});offUI()}catch(e){bt.disabled=false;tx.textContent=e.message=='NOGPU'?'Brak WebGPU w tej przeglądarce.':'Nie udało się pobrać: '+e.message}};
+    /* okienko na srodku; po pobraniu znika, a po 'Pozniej' zostaje maly przycisk */
+    const ov=document.createElement('div');ov.className='ckov';const later=document.createElement('button');later.className='bt w';later.textContent='Później';
+    const open=document.createElement('button');open.className='bt';open.textContent='Pobierz model';open.style.marginBottom='10px';open.hidden=true;open.onclick=()=>{ov.hidden=false;open.hidden=true};
+    later.onclick=()=>{ov.hidden=true;open.hidden=false};d.append(bt,later,bar,tx);ov.append(d);offBox.append(open,ov)}
   /* limit Gemini: kurczak idzie spac (jak uspieni kurczak w Kurzej Lidze), odlicza, a potem budzi sie z animacja */
   let busy=false,sl=null;
   function showSleep(until){if(sl)return;busy=true;go.disabled=true;ta.disabled=true;const el=document.createElement('div');el.className='cksl';
@@ -223,17 +264,17 @@ CHK.pageAI=function(m){m.innerHTML='';const w=document.createElement('div');w.cl
   function wake(){clearInterval(sl.iv);localStorage.removeItem('ck_sleep');const el=sl.el;sl.sp.mode='out';sl.sp.k=Math.min(sl.sp.k,3);el.classList.add('wake');el.querySelector('b').textContent='Kurczak się obudził! 🐣';el.querySelector('span:last-child').textContent='Wyspany i gotowy do rozmowy. Możesz pisać dalej.';
     setTimeout(()=>{el.remove();sl=null;busy=false;go.disabled=false;ta.disabled=false;ta.focus()},2600)}
   hist.forEach(x=>add(x.role,x.text));if(!hist.length)add('model','Cześć! Jestem Chicken AI 🐔 Pogadajmy, zapytaj o cokolwiek. Nie generuję obrazów ani filmów, ale chętnie pomogę z tekstem i kodem.');
-  bl();setup();offUI();const f=()=>{if(document.body.contains(w))bl()};ls.push(f);
+  bl();keyUI();offUI();const f=()=>{if(document.body.contains(w))bl()};ls.push(f);
   {const u=+localStorage.getItem('ck_sleep')||0;if(u>Date.now())showSleep(u);else localStorage.removeItem('ck_sleep')}
   async function send(){const text=ta.value.trim();if(!text||busy)return;ta.value='';const ub=add('user',text);
     if(IMGRE.test(text)){const d=add('model','');d.innerHTML='Ja jestem tylko chatbotem i nie wygeneruję obrazów, zdjęć ani filmów 🐔<br>Do tego służy <a href="'+aiLink()+'"><b>aplikacja Chicken AI</b></a>: jeśli masz kartę graficzną NVIDIA z co najmniej 6 GB pamięci, wygeneruje je lokalnie na Twoim komputerze. Tutaj nic za to nie płacisz.';hist.push({role:'user',text},{role:'model',text:'(odesłano do aplikacji Chicken AI)'});sessionStorage.setItem('ck_chat',JSON.stringify(hist.slice(-30)));return}
-    if(S.t<1&&navigator.onLine!==false&&!(offReady()&&!hasGemini())){ub.remove();ta.value=text;add('model','').innerHTML='Nie masz już tokenów 😢 Zagraj w gry, żeby zdobyć monetki, i wymień je na tokeny w <a href="#sklep"><b>Chicken Shop</b></a>.';return}
+    const len=text.length;if(S.t<Math.max(1,CHK.cost(len))){ub.remove();ta.value=text;add('model','').innerHTML='Masz za mało tokenów 😢 Zagraj w gry, żeby zdobyć monetki, i wymień je na tokeny w <a href="#sklep"><b>Chicken Shop</b></a>.';return}
     busy=true;go.disabled=true;const wait=add('model','');wait.innerHTML='<div class="ckthink"><img src="img/ck/chicken-ai.png" alt=""><span class="l">Chicken AI myśli</span><i></i><i></i><i></i></div>';box.scrollTop=box.scrollHeight;
-    try{const msgs=[...hist.slice(-12),{role:'user',text}];const r=await ask(msgs,p=>{(wait.querySelector('.l')||wait).textContent='Ładuję model offline… '+Math.round((p.progress||0)*100)+'%'});const out=r.text;
-      if(!r.offline)CHK.spendTokens(1);
-      wait.innerHTML=md(out)+(r.offline?'<div style="font-size:12px;opacity:.6;margin-top:6px">tryb offline · bez kosztu tokenów</div>':'');hist.push({role:'user',text},{role:'model',text:out});sessionStorage.setItem('ck_chat',JSON.stringify(hist.slice(-30)))}
+    try{const msgs=[...hist.slice(-12),{role:'user',text}];const r=await ask(msgs,p=>{const v=p.progress||0;(wait.querySelector('.l')||wait).textContent=v<1?'Budzę kurczaka… '+Math.round(v*100)+'%':'Chicken AI myśli'});const out=r.text;
+      CHK.pay(len);
+      wait.innerHTML=md(out)+(r.offline?'<div style="font-size:12px;opacity:.6;margin-top:6px">WEBLLM · na Twoim komputerze</div>':'');hist.push({role:'user',text},{role:'model',text:out});sessionStorage.setItem('ck_chat',JSON.stringify(hist.slice(-30)))}
     catch(e){if(e.message=='LIMIT'){wait.remove();ub.remove();ta.value=text;const u=Date.now()+e.wait*1000;localStorage.setItem('ck_sleep',u);busy=false;showSleep(u);box.scrollTop=box.scrollHeight;return}
-      wait.innerHTML=e.message=='NOKEY'?'Wklej klucz Gemini powyżej albo kliknij „Pobierz model offline”, żeby rozmawiać bez klucza.':e.message=='OFFNOMODEL'?'Jesteś offline, a model offline nie jest jeszcze pobrany. Połącz się z internetem i kliknij „Pobierz model offline” u góry.':e.message=='NONET'?'Brak połączenia z internetem. Pobierz model offline (u góry), żeby rozmawiać bez sieci.':e.message=='NOGPU'?'Ta przeglądarka nie obsługuje trybu offline (brak WebGPU).':'Nie udało się: '+esc(e.message)+' (token nie został pobrany).'}
+      wait.innerHTML=e.message=='OFFNOMODEL'?'Najpierw kliknij „Pobierz model” u góry.':e.message=='NONET'?'Brak połączenia z internetem. Pobierz model (u góry), żeby rozmawiać bez sieci.':e.message=='NOGPU'?'Ta przeglądarka nie obsługuje WEBLLM (brak WebGPU).':'Nie udało się: '+esc(e.message)+' (token nie został pobrany).'}
     busy=false;go.disabled=false;box.scrollTop=box.scrollHeight;ta.focus()}
   go.onclick=send;ta.onkeydown=e=>{if(e.key=='Enter'&&!e.shiftKey){e.preventDefault();send()}}};
 })();
