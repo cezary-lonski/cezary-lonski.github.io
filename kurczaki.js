@@ -276,10 +276,17 @@ function recent(all){const c=conf(),out=[];let n=0;for(let i=all.length-1;i>=0&&
   while(out.length>1&&out[0].role!='user')out.shift();return out}
 const have=()=>{let a=[];try{a=JSON.parse(localStorage.getItem('ck_models'))||[]}catch(e){}const o=localStorage.getItem('ck_off');if(o)a.push(o);return a};
 let OFF=null,OFFKEY='';const offReady=()=>have().includes(pick().id);
-async function offEngine(onp){const m=pick(),c=conf(),key=m.id+'|'+c.ctx;if(OFF&&OFFKEY==key)return OFF;if(!navigator.gpu)throw new Error('NOGPU');const wl=await import(OFFLIB);
-  if(OFF){try{await OFF.unload()}catch(e){}OFF=null}
-  OFF=await wl.CreateMLCEngine(m.id,{initProgressCallback:p=>onp&&onp(p)},{context_window_size:c.ctx});OFFKEY=key;
-  const a=have();if(!a.includes(m.id))a.push(m.id);localStorage.setItem('ck_models',JSON.stringify([...new Set(a)]));return OFF}
+/* jedno wczytywanie naraz: budzenie w tle i wyslana wiadomosc czekaja na to samo */
+let LOAD=null;const waking=new Set();
+async function offEngine(onp){const m=pick(),c=conf(),key=m.id+'|'+c.ctx;if(OFF&&OFFKEY==key)return OFF;if(!navigator.gpu)throw new Error('NOGPU');
+  if(onp)waking.add(onp);
+  try{if(LOAD&&LOAD.key!=key){try{await LOAD.p}catch(e){}return await offEngine(onp)}
+    if(!LOAD){const job={key};LOAD=job;job.p=(async()=>{const wl=await import(OFFLIB);
+        if(OFF){try{await OFF.unload()}catch(e){}OFF=null}
+        OFF=await wl.CreateMLCEngine(m.id,{initProgressCallback:p=>waking.forEach(f=>f(p))},{context_window_size:c.ctx});OFFKEY=key;
+        const a=have();if(!a.includes(m.id))a.push(m.id);localStorage.setItem('ck_models',JSON.stringify([...new Set(a)]));return OFF})().finally(()=>{if(LOAD===job)LOAD=null})}
+    return await LOAD.p}
+  finally{if(onp)waking.delete(onp)}}
 async function askOffline(msgs,onp,ont){const e=await offEngine(onp);if(onp)onp({progress:1});
   const r=await e.chat.completions.create({messages:[{role:'system',content:sysNow()},...msgs.map(x=>({role:x.role=='user'?'user':'assistant',content:x.text}))],temperature:codeOn()?.3:.7,max_tokens:conf().max,stream:true});
   let t='';for await(const c of r){t+=((c.choices[0]||{}).delta||{}).content||'';if(ont)ont(t)}
@@ -354,6 +361,12 @@ CHK.pageAI=function(m){m.innerHTML='';
       b.onclick=()=>{if(i.value.trim()){localStorage.setItem('ck_ai',JSON.stringify({key:i.value.trim()}));keyUI();offUI()}};d.append(i,b)}
     keyBox.append(d)}
   const offBox=document.createElement('div');offBox.className='ckoff';hd.insertBefore(offBox,bal);
+  /* budzenie w tle: pobrany juz model wczytuje sie od razu po wejsciu, mozna w tym czasie pisac */
+  const wk=document.createElement('span');wk.className='ckwk';wk.style.cssText='font-size:13px;color:var(--mu)';hd.insertBefore(wk,bal);
+  function wakeUp(){if(!navigator.gpu||!offReady()||(usesGemini()&&navigator.onLine!==false)){wk.textContent='';return}
+    if(OFF&&OFFKEY==pick().id+'|'+conf().ctx){wk.textContent='';return}
+    wk.textContent='Kurczak się budzi…';offEngine(p=>{wk.textContent='Kurczak się budzi… '+Math.round((p.progress||0)*100)+'%'})
+      .then(()=>{wk.textContent='Kurczak nie śpi 🐣';setTimeout(()=>{wk.textContent=''},2500)},()=>{wk.textContent=''})}
   const tools=document.createElement('div');tools.className='cktools';w.append(tools);const bar1=document.createElement('div');bar1.className='ckbarrow';const bar2=document.createElement('div');bar2.className='ckbarrow';tools.append(bar1,bar2);
   const area=document.createElement('div');area.className='ckarea';const playBox=document.createElement('div');playBox.className='ckside';area.append(playBox);w.append(area);
   /* podglad: ta sama gra co na stronie, sterowana przez kurczaka; mozna przejac i oddac sterowanie */
@@ -404,7 +417,7 @@ CHK.pageAI=function(m){m.innerHTML='';
   function bl(){bal.innerHTML='';const b=document.createElement('span');b.append(tokenEl(30),S.t+' tokenów');bal.append(b)}
   function add(role,text){const d=document.createElement('div');d.className='ckm '+(role=='user'?'u':'a');d.innerHTML=role=='user'?esc(text).replace(/\n/g,'<br>'):md(text);box.append(d);box.scrollTop=box.scrollHeight;return d}
   /* tryb offline: pobranie modelu raz (przy internecie), potem dziala bez sieci */
-  function offUI(){offBox.innerHTML='';const d=document.createElement('div');d.className='ckset';
+  function offUI(){wakeUp();offBox.innerHTML='';const d=document.createElement('div');d.className='ckset';
     if(!navigator.gpu){d.innerHTML='<b>Tryb offline niedostępny</b><span style="color:var(--mu);font-size:14px">Rozmowa bez internetu wymaga przeglądarki z WebGPU (np. aktualny Chrome lub Edge).</span>';offBox.append(d);return}
     if(offReady()||usesGemini())return;  /* model juz pobrany: nic nie pokazujemy */
     d.innerHTML='<b style="font-size:20px">Pobierz ten model</b><span style="color:var(--mu);font-size:14px">Model: '+pick().n+'. Pobierasz go tylko 1 raz; potrzebuje ok. '+pick().gb+' GB pamięci karty graficznej. Czas zależy od internetu. Potem Chicken AI działa nawet w trybie samolotowym.</span>';
