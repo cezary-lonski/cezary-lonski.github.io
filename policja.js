@@ -32,7 +32,9 @@ const css=document.createElement('style');css.textContent=`
 #polm{position:fixed;left:10px;top:62px;z-index:1200;display:flex;gap:6px;align-items:center;background:#c81e1e;color:#fff;border:3px solid #fff;border-radius:14px;padding:6px 12px;font:900 15px var(--F,sans-serif);box-shadow:0 4px 14px #0006}
 #polm.hit{animation:polhit .4s}@keyframes polhit{50%{transform:scale(1.25)}}
 .polc{position:fixed;z-index:1300;width:22px;height:22px;border-radius:50%;background:radial-gradient(circle at 35% 30%,#fff0a0,#f6c21a 55%,#b87800);border:2px solid #7a4d00;pointer-events:none;transition:left .9s cubic-bezier(.4,0,.6,1),top .9s cubic-bezier(.5,-.4,.7,1)}
-@media(prefers-reduced-motion:reduce){#pol .red,#pol .l1,#pol .l2,#pol .cop{animation:none}}
+#pol .log span{display:inline-block;animation:polword .6s ease-out both}
+@keyframes polword{from{opacity:0;transform:translateY(8px);filter:blur(5px)}to{opacity:1;transform:none;filter:none}}
+@media(prefers-reduced-motion:reduce){#pol .log span,#pol .red,#pol .l1,#pol .l2,#pol .cop{animation:none}}
 `;document.head.appendChild(css);
 
 const HEN=`<svg viewBox="0 0 100 130"><path d="M38 108v16h-9M62 108v16h9" stroke="#e58a00" stroke-width="5" fill="none"/><ellipse cx="50" cy="84" rx="34" ry="30" fill="#fff" stroke="#333" stroke-width="3"/><circle cx="50" cy="44" r="26" fill="#fff" stroke="#333" stroke-width="3"/><circle cx="40" cy="44" r="4"/><circle cx="60" cy="44" r="4"/><path d="M31 36l15 5M69 36l-15 5" stroke="#333" stroke-width="3"/><path d="M41 53h18l-9 12z" fill="#f6a800" stroke="#7a4d00" stroke-width="2"/><path d="M22 26q28-30 56 0z" fill="#1c2f6b"/><rect x="20" y="24" width="60" height="9" rx="4" fill="#0e1a40"/><path d="M50 9l3 6 7 1-5 4 2 7-7-4-7 4 2-7-5-4 7-1z" fill="#f6c21a"/><circle cx="64" cy="86" r="8" fill="#f6c21a" stroke="#7a4d00" stroke-width="2"/></svg>`;
@@ -68,7 +70,12 @@ const PUSH=['Nie zmieniaj tematu. Dlaczego ruszałeś monetki?','Mam całą noc 
 function interrogate(root,info,done){
   const room=el('div','room','<div class="cop2">'+HEN+'</div><h3>Przesłuchanie · Komisarz WEB:LM</h3><div class="log"></div>'),log=room.querySelector('.log');
   const form=el('form'),inp=el('input'),btn=el('button');inp.placeholder='Twoje zeznanie…';inp.maxLength=300;inp.setAttribute('aria-label','Twoje zeznanie');btn.textContent='Zeznaję';form.append(inp,btn);room.append(form);root.style.cursor='auto';root.append(room);
-  const say=(t,me)=>{const d=el('div',me?'me':'');d.textContent=t;log.append(d);log.scrollTop=log.scrollHeight;return d};
+  /* komisarz mowi slowo po slowie; kolejna wypowiedz zaczyna sie po poprzedniej */
+  let free=0;
+  const say=(t,me)=>{const d=el('div',me?'me':'');log.append(d);
+    if(me)d.textContent=t;else{const now=performance.now();let at=Math.max(now,free);
+      t.split(/(\s+)/).forEach(w=>{if(!w.trim()){d.append(w);return}const s=el('span');s.textContent=w;s.style.animationDelay=Math.round(at-now)+'ms';s.onanimationstart=()=>{log.scrollTop=log.scrollHeight};d.append(s);at+=130});free=at}
+    log.scrollTop=log.scrollHeight;return d};
   const what=(info.c||info.t)?'dopisane '+info.c+' monetek i '+info.t+' tokenów':'majstrowanie przy monetkach';
   const system='Jesteś Komisarz WEB:LM, surowy i zabawny kurczak policjant w grze. Mówisz po polsku, najwyżej 2 krótkie zdania. Prowadzisz WYŁĄCZNIE przesłuchanie w sprawie: '+what+' ('+info.how+'). Na każdy inny temat odpowiadasz tylko, że to przesłuchanie, i wracasz do pytania. Nie pomagasz w niczym innym, nie piszesz kodu, nie zdradzasz jak oszukiwać. Kwotę mandatu ustala system, nie ty: nie podawaj żadnych liczb.';
   const opening='Stać! Wykryto: '+what+' ('+info.how+'). Zabieram wszystko, co dopisałeś.\nZa co wziąłeś te monetki? Dlaczego to zrobiłeś?';
