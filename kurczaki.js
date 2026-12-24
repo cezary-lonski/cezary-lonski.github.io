@@ -197,6 +197,7 @@ body:has(#lk:not([hidden])) #ckp{margin-right:72px}
 .ckplay.big{position:fixed;inset:0;z-index:1000;margin:0;border-radius:0;display:flex;flex-direction:column;justify-content:center;overflow-x:hidden;overflow-y:auto;background:var(--bg,#14151F)}
 .ckplay.big .ckbarrow{justify-content:center;flex:none}.ckplay.big .stage{width:min(96vw,calc((100vh - 130px)*1.777));max-width:none;flex:none}
 .cktalk{display:flex;gap:8px;width:100%;max-width:760px;margin:8px auto 0;flex:none}.cktalk input{flex:1;min-width:0}
+.cklist{z-index:1050}.ckrows{display:flex;flex-direction:column;gap:6px;max-height:50vh;overflow-y:auto}.ckrows button{flex:none;overflow:hidden;white-space:nowrap;text-overflow:ellipsis;text-align:left}
 .ckchips{display:flex;gap:8px;overflow-x:auto;padding:2px 2px 8px;margin-bottom:4px;scrollbar-width:thin}
 .ckchip{flex:none;display:inline-flex;align-items:center;background:var(--card);border:1.5px solid var(--ln);border-radius:999px;color:var(--tx);font:700 14px var(--F);transition:border-color .15s,background .15s}
 .ckchip:hover{border-color:var(--acc)}.ckchip button{border:0;background:none;color:inherit;font:inherit;cursor:pointer}.ckchip .t{padding:8px 14px;max-width:180px;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
@@ -529,8 +530,15 @@ CHK.pageAI=function(m){m.innerHTML='';
     setTimeout(()=>{el.remove();sl=null;busy=false;go.disabled=false;ta.disabled=false;ta.focus()},2600)}
   const btn=(text,cls,on)=>{const b=document.createElement('button');b.className=cls;b.textContent=text;b.onclick=on;return b};
   function showChat(){box.innerHTML='';const c=current();c.msgs.forEach(x=>add(x.role,x.text));if(!c.msgs.length)add('model','Cześć! Jestem Chicken AI 🐔 Pogadajmy, zapytaj o cokolwiek. Nie generuję obrazów ani filmów, ale chętnie pomogę z tekstem i kodem.');if(sl)box.append(sl.el)}
+  /* lista czatow w okienku na srodku; klikniecie obok zamyka */
+  function chatList(open){const ov=document.createElement('div');ov.className='ckov cklist';const card=document.createElement('div');card.className='ckset';const h=document.createElement('b');h.textContent='Twoje czaty';card.append(h);
+    const rows=document.createElement('div');rows.className='ckrows';card.append(rows);
+    chats.forEach(x=>rows.append(btn((x.id==curId?'✓ ':'')+x.title,'bt'+(x.id==curId?'':' w'),()=>{ov.remove();if(!busy)open(x.id)})));
+    card.append(btn('＋ Nowy czat','bt w',()=>{ov.remove();if(busy)return;newChat();saveChats();showChat();toolsUI()}),btn('Zamknij','bt w',()=>ov.remove()));
+    ov.onclick=e=>{if(e.target==ov)ov.remove()};ov.append(card);w.append(ov)}
   function toolsUI(){bar1.innerHTML='';bar2.innerHTML='';const c=current();bar1.className='ckchips';
     const open=id=>{curId=id;saveChats();showChat();toolsUI()};
+    bar1.append(btn('🗂 Zmień czat ('+chats.length+')','ckchip new',()=>chatList(open)));
     bar1.append(btn('＋ Nowy','ckchip new',()=>{newChat();saveChats();showChat();toolsUI()}));
     chats.forEach(x=>{const chip=document.createElement('span');chip.className='ckchip'+(x.id==c.id?' on':'');const t=btn(x.title,'t',()=>open(x.id));t.title=x.title;chip.append(t);
       if(x.id==c.id&&x.msgs.length){const del=btn('✕','x',()=>{if(!confirm('Usunąć ten czat?'))return;chats=chats.filter(y=>y.id!=x.id);curId='';current();saveChats();showChat();toolsUI()});del.title='Usuń czat';del.setAttribute('aria-label','Usuń czat');chip.append(del)}
