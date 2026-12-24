@@ -266,7 +266,7 @@ const SYSCODE=' Tryb kodu: jesteś teraz asystentem programisty. Podawaj działa
 function siteInfo(){let dl='';try{dl=D.c.gry.map(g=>g.name).filter(Boolean).slice(0,12).join(', ')}catch(e){}
   return '\n\nWIEDZA O STRONIE Chicken Studio (odpowiadaj na jej podstawie; czego tu nie ma, nie zmyślaj):\n'+
   '- Działy w menu: gry do pobrania'+(dl?' ('+dl+')':'')+', Graj (minigry w przeglądarce), Minecraft (mody i mapy), Pisanie (nauka pisania), Chicken Shop, Chicken AI.\n'+
-  '- Minigry: '+GAMES.map(g=>g[1]).join(', ')+'.\n'+
+  '- Minigry (grają w przeglądarce): '+((window.GRY||[]).map(g=>g.name+' - '+String(g.desc||'').split(/(?<=[.!?])\s/)[0].slice(0,110)).join(' | ')||GAMES.map(g=>g[1]).join(', '))+'\n'+
   '- Monetki: za wygrane w minigrach, Łatwy '+REWARD[0]+', Normalny '+REWARD[1]+', Trudny '+REWARD[2]+', HIPER '+REWARD[3]+'. Na start '+START_C+' monetek i '+START_T+' tokenów. Pierwsze pobranie każdego programu daje 100 tokenów.\n'+
   '- Tokeny: kupuje się w Chicken Shop, '+PACKS.map(p=>p[0]+' za '+p[1]+' monetek').join(', ')+'. 1 token = '+PER_TOKEN+' znaków napisanych do Chicken AI.\n'+
   '- Chicken Shop sprzedaje też jednorazowe dodatki do minigier.\n'+
@@ -529,6 +529,10 @@ function command(text){const t=text.toLowerCase().replace(/[.!?]+$/,'').replace(
   if(/^(po)?(myszkuj|zwiedzaj|zwied[źz]|rozejrzyj si[ęe]|przejrzyj stron|obejrzyj stron)/.test(t)){const pg=PAGES.find(x=>x[0].test(t)&&!x[1].startsWith('#graj/')&&x[1]!='#ai');return{browse:pg?pg[1].slice(1):''}}
   /* takze bez slowa 'zagraj' i z zgubiona pierwsza litera: 'okonaj wrony w kurzym strzelcu' */
   if(/^(z?agraj(my)?|z?agra[ćc]|graj|pograj|p?okonaj|z?estrzel|w?ygraj|p?obij|z?abij|w?alnij|o?bro[ńn]|u?ciekaj|p?rzejd[źz](?! do)|u?ko[ńn]cz)(\s|$)/.test(t)){const pg=PAGES.find(x=>x[1].startsWith('#graj/')&&x[0].test(t));if(pg){const col=COLORS.find(x=>x[0].test(t));return{play:pg[1].slice(6),name:pg[2],color:col&&col[1]}}}
+  /* prosba o granie w dowolnej formie: 'obron kurnik', 'czy mozesz obronic kurnik?', sama nazwa gry. Pytania (jak, co, ile...) ida do modelu */
+  if(CHK.isPro()&&!/^(jak|co|czym|dlaczego|czemu|ile|kiedy|gdzie|kto|opisz|wyja[śs]nij|opowiedz|napisz|kup|plan)(\s|$)/.test(t)){const pg=PAGES.find(x=>x[1].startsWith('#graj/')&&x[0].test(t));
+    if(pg&&(/(^|\s)(z?agra|graj|pograj|p?okona|z?estrzel|post?rzela|w?ygra|p?obij|z?abij|w?alni|o?bro[ńnm]|u?ciek|p?rzejd|u?ko[ńn]cz|w[łl][ąa]cz|uruchom|odpal)/.test(t)||t.split(' ').length<=3&&!/[,?]/.test(t))){
+      const col=COLORS.find(x=>x[0].test(t));return{play:pg[1].slice(6),name:pg[2],color:col&&col[1]}}}
   if(/^(ile (mam )?(monet|token)|(poka[żz] )?saldo)/.test(t))return{text:'Masz '+S.c+' monetek i '+S.t+' tokenów.'};
   if(/^(kup|chc[ęe] kupi[ćc])\b/.test(t)){
     if(/token/.test(t)){const n=+((/\d+/.exec(t)||[1])[0]),pk=PACKS.find(x=>x[0]==n);if(!pk)return{text:'Tokeny są w paczkach po '+PACKS.map(x=>x[0]).join(', ')+'.'};
