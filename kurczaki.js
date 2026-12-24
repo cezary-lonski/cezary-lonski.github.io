@@ -509,7 +509,7 @@ const closePlay=()=>{const d=document.getElementById('ckplay');if(d)d.remove();d
 addEventListener('hashchange',closePlay);
 addEventListener('hashchange',()=>{if(location.hash.slice(1).split('/')[0]!='ai')document.body.classList.remove('ckfs')});
 /* proste polecenia rozpoznawane bez modelu: otwieranie stron, saldo, zakupy (zawsze z potwierdzeniem) */
-const PAGES=[[/walnij|m[łl]ot(ek|kiem)/,'#graj/lis','Walnij lisa'],[/strzel|proc[ęey]/,'#graj/proca','Kurczak strzelec'],[/uciecz/,'#graj/ucieczka','Ucieczka przed lisem'],[/lig[aęią]|kurz[aąe]j? lig/,'#graj/liga','Kurza Liga'],
+const PAGES=[[/walnij|m[łl]ot(ek|kiem)/,'#graj/lis','Walnij lisa'],[/strzel|proc[ęey]|wron/,'#graj/proca','Kurczak strzelec'],[/uciecz/,'#graj/ucieczka','Ucieczka przed lisem'],[/lig[aęią]|kurz[aąe]j? lig/,'#graj/liga','Kurza Liga'],
   [/ziaren|w[ęe][żz]/,'#graj/waz','Ziarenko po ziarenku'],[/kurnik|obron/,'#graj/kurnik','Obrona kurnika'],[/football|futbol|pi[łl]k[ęea]/,'#graj/football','Chicken Football'],[/ping/,'#graj/pingpong','Chicken Ping Pong'],
   [/sklep|shop/,'#sklep','Chicken Shop'],[/czat|chicken ai/,'#ai','Chicken AI'],[/minecraft|\bmody?\b/,'#minecraft','Minecraft'],[/pisani/,'#pisanie','Pisanie'],[/g[łl][óo]wn/,'#home','stronę główną'],[/\bgry\b/,'#graj','gry']];
 const COLORS=[[/zielon/,'#6BBF59'],[/niebiesk/,'#4FA3E0'],[/czerwon/,'#E5534B'],[/[żz][óo][łl]t/,'#F5C518'],[/fiolet/,'#8C6BFF'],[/r[óo][żz]ow/,'#ff8fb1'],[/pomara/,'#ff9f1c'],[/turkus/,'#2ec4b6'],[/bia[łl]/,'#ffffff'],[/czarn/,'#555555'],[/br[ąa]zow/,'#a0522d'],[/srebrn/,'#c0c0c0'],[/z[łl]ot(ymi|e|y)\b/,'#ffd700']];
@@ -517,7 +517,8 @@ function command(text){const t=text.toLowerCase().replace(/[.!?]+$/,'').replace(
   const wr=/^\s*(?:(?:prosz[ęe]|hej),?\s+)?(?:(?:daj|poka[żz]|otw[óo]rz)\s+podgl[ąa]d\s+i\s+)?(?:napisz|wy[śs]lij)\s+(?:wiadomo[śs][ćc]\s+)?(?:do\s+)?(?:ch\w*ken\s*ai|kurczaka(?:\s+ai)?)\s*[:,]?\s+([\s\S]{1,300})$/i.exec(text);if(wr)return{write:wr[1].trim()};
   if(t.length>60)return null;
   if(/^(po)?(myszkuj|zwiedzaj|zwied[źz]|rozejrzyj si[ęe]|przejrzyj stron|obejrzyj stron)/.test(t)){const pg=PAGES.find(x=>x[0].test(t)&&!x[1].startsWith('#graj/')&&x[1]!='#ai');return{browse:pg?pg[1].slice(1):''}}
-  if(/^(zagraj|zagrajmy|graj|pograj)(\s|$)/.test(t)){const pg=PAGES.find(x=>x[1].startsWith('#graj/')&&x[0].test(t));if(pg){const col=COLORS.find(x=>x[0].test(t));return{play:pg[1].slice(6),name:pg[2],color:col&&col[1]}}}
+  /* takze bez slowa 'zagraj' i z zgubiona pierwsza litera: 'okonaj wrony w kurzym strzelcu' */
+  if(/^(z?agraj(my)?|z?agra[ćc]|graj|pograj|p?okonaj|z?estrzel|w?ygraj|p?obij|z?abij|w?alnij|o?bro[ńn]|u?ciekaj|p?rzejd[źz](?! do)|u?ko[ńn]cz)(\s|$)/.test(t)){const pg=PAGES.find(x=>x[1].startsWith('#graj/')&&x[0].test(t));if(pg){const col=COLORS.find(x=>x[0].test(t));return{play:pg[1].slice(6),name:pg[2],color:col&&col[1]}}}
   if(/^(ile (mam )?(monet|token)|(poka[żz] )?saldo)/.test(t))return{text:'Masz '+S.c+' monetek i '+S.t+' tokenów.'};
   if(/^(kup|chc[ęe] kupi[ćc])\b/.test(t)){
     if(/token/.test(t)){const n=+((/\d+/.exec(t)||[1])[0]),pk=PACKS.find(x=>x[0]==n);if(!pk)return{text:'Tokeny są w paczkach po '+PACKS.map(x=>x[0]).join(', ')+'.'};
