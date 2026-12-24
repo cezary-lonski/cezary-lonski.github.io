@@ -164,6 +164,19 @@ body:has(#lk:not([hidden])) #ckp{margin-right:72px}
 .ckpill{border:1.5px solid var(--ln);background:var(--card);color:var(--tx);border-radius:999px;font:700 13px var(--F);padding:9px 14px;cursor:pointer}.ckpill.on{background:var(--acc);border-color:var(--acc);color:#fff}.ckpill.gold{border-color:#f6c21a;background:#f6c21a22}
 body.ckbig main{z-index:1000}.ckplay .stage.web{max-width:760px;overflow:hidden;border:3px solid #2b2118;border-radius:12px;background:#fff}.stage.web iframe{width:1100px;height:690px;border:0;transform-origin:0 0;display:block}
 .ckplay.big .stage.web{width:min(96vw,calc((100vh - 220px)*1.594))}.cklog{max-width:760px;width:100%;margin:8px auto 0;max-height:110px;overflow-y:auto;font:12px/1.6 Consolas,monospace;color:var(--mu);white-space:pre-wrap;flex:none}
+body.ckfs #pg{height:calc(100vh / var(--z,1));height:calc(100dvh / var(--z,1));min-height:0;display:flex;flex-direction:column;overflow:clip}
+body.ckfs header{flex:none;height:56px}body.ckfs #wsp,body.ckfs #deco{display:none}
+html body.ckfs main{flex:1;min-height:0;width:100%;max-width:none;padding-top:8px;padding-bottom:8px!important;padding-left:12px;display:flex;flex-direction:column}
+html body.ckfs:not(.ed) main{padding-right:12px}
+body.ckfs .ckw{padding:0;margin:0;max-width:none;flex:1;min-height:0;display:flex;flex-direction:column}body.ckfs .ckw>*{flex:none}
+body.ckfs .ckh{margin:0 0 6px;flex-wrap:wrap;row-gap:4px}body.ckfs .ckoff .ckset{margin:0;padding:0;border:0;background:none}body.ckfs .ckoff .bt{min-height:34px;padding:5px 12px;font-size:13px}body.ckfs .ckh img{height:34px!important}body.ckfs .ckh h1{font-size:20px;margin:0}body.ckfs .ckh .ckbal{display:none}
+body.ckfs .ckw .ckbarrow{margin-bottom:6px}body.ckfs .ckchips{margin-bottom:0}body.ckfs .cknote{margin:4px 0 0;font-size:11px;line-height:1.3}
+body.ckfs .ckw>.ckarea{flex:1;min-height:0;display:flex;gap:10px}
+.ckside:empty{display:none}body.ckfs .cktools{display:flex;flex-wrap:wrap;column-gap:14px;align-items:center}body.ckfs .cktools .ckchips{max-width:100%;min-width:0}body.ckfs .ckside{flex:1.5;min-width:0;min-height:0;overflow-y:auto}body.ckfs .ckside .ckplay{margin:0}
+body.ckfs .ckarea>.ckchat{flex:1;min-width:0;min-height:0;height:auto}
+@media(max-width:899px){body.ckfs .ckw>.ckarea{flex-direction:column}body.ckfs .ckside{flex:0 1 auto;max-height:62%}body.ckfs .ckarea>.ckchat{min-height:120px}body.ckfs .cklog{max-height:52px}
+body.ckfs .cknote{display:none}body.ckfs .ckw:has(.ckside>*) :is(.ckh,.cktools){display:none}
+body.ckfs .ckplay{padding:5px}body.ckfs .ckplay .ckbarrow{gap:5px;margin-bottom:5px}body.ckfs .ckplay .ckbarrow b{width:100%;font-size:14px}body.ckfs .ckplay .bt{min-height:32px;padding:4px 10px;font-size:13px}}
 `;document.head.appendChild(css);
 let pl,tt;
 function pill(){if(!pl)return;pl.innerHTML='';const a=document.createElement('span');a.title='Monetki';a.append(coinEl(26,'sys'),String(S.c));
@@ -260,7 +273,7 @@ async function ask(msgs,onp,ont){
     catch(e){if(e.message=='LIMIT'||!offReady()){if(e instanceof TypeError)throw new Error('NONET');throw e}}}
   if(!offReady())throw new Error('OFFNOMODEL')
   return{text:await askOffline(msgs,onp,ont),offline:true}}
-function intro(m,done,first){let k=first||0;const w=document.createElement('div');w.className='ckw ckint';m.append(w)
+function intro(m,done,first){document.body.classList.remove('ckfs');let k=first||0;const w=document.createElement('div');w.className='ckw ckint';m.append(w)
   const el=(tag,cls,html)=>{const e=document.createElement(tag);if(cls)e.className=cls;if(html)e.innerHTML=html;return e}
   function draw(){w.innerHTML='';const c=el('div','ckslide');w.append(c)
     if(k==0){c.append(el('img','ckhero'),el('h1','','Chatuj z Chicken AI na stronie!'),el('p','','Pobierz WEBLLM w minutę i ciesz się Chicken AI.'));c.querySelector('img').src='img/ck/chicken-ai.png'}
@@ -281,6 +294,7 @@ function intro(m,done,first){let k=first||0;const w=document.createElement('div'
   draw()}
 CHK.pageAI=function(m){m.innerHTML='';
   if(!localStorage.getItem('ck_intro')){intro(m,()=>CHK.pageAI(m));return}
+  document.body.classList.add('ckfs');scrollTo(0,0);
   const w=document.createElement('div');w.className='ckw';m.append(w);
   const hd=document.createElement('div');hd.className='ckh';const im=document.createElement('img');im.src='img/ck/chicken-ai.png';im.style.cssText='height:54px';hd.append(im);const h1=document.createElement('h1');h1.textContent='Chicken AI';hd.append(h1);
   const bal=document.createElement('div');bal.className='ckbal';bal.style.marginLeft='auto';hd.append(bal);w.append(hd);
@@ -291,9 +305,9 @@ CHK.pageAI=function(m){m.innerHTML='';
     else{d.innerHTML='<b>Klucz API Gemini</b>';const i=document.createElement('input');i.type='password';i.placeholder='Wklej tutaj klucz';const b=document.createElement('button');b.className='bt';b.textContent='Zapisz';
       b.onclick=()=>{if(i.value.trim()){localStorage.setItem('ck_ai',JSON.stringify({key:i.value.trim()}));keyUI();offUI()}};d.append(i,b)}
     keyBox.append(d)}
-  const offBox=document.createElement('div');w.append(offBox);
-  const tools=document.createElement('div');w.append(tools);const bar1=document.createElement('div');bar1.className='ckbarrow';const bar2=document.createElement('div');bar2.className='ckbarrow';tools.append(bar1,bar2);
-  const playBox=document.createElement('div');w.append(playBox);
+  const offBox=document.createElement('div');offBox.className='ckoff';hd.insertBefore(offBox,bal);
+  const tools=document.createElement('div');tools.className='cktools';w.append(tools);const bar1=document.createElement('div');bar1.className='ckbarrow';const bar2=document.createElement('div');bar2.className='ckbarrow';tools.append(bar1,bar2);
+  const area=document.createElement('div');area.className='ckarea';const playBox=document.createElement('div');playBox.className='ckside';area.append(playBox);w.append(area);
   /* podglad: ta sama gra co na stronie, sterowana przez kurczaka; mozna przejac i oddac sterowanie */
   function play(id,color){const gm=(window.GRY||[]).find(x=>x.id==id);if(!gm)return false;closePlay();playBox.innerHTML='';
     const d=document.createElement('div');d.className='ckplay';d.id='ckplay';const bar=document.createElement('div');bar.className='ckbarrow';const name=document.createElement('b');
@@ -336,7 +350,7 @@ CHK.pageAI=function(m){m.innerHTML='';
       done=true;note('Koniec zwiedzania. Niczego nie kupiłem ani nie pobrałem.');label()};
     d.scrollIntoView({block:'nearest'})}
   const chat=document.createElement('div');chat.className='ckchat';const box=document.createElement('div');box.className='ckmsgs';
-  const form=document.createElement('div');form.className='ckin';const ta=document.createElement('textarea');ta.placeholder='Napisz wiadomość… (Enter wysyła, Shift+Enter nowa linia)';const go=document.createElement('button');go.className='bt';go.textContent='Wyślij';form.append(ta,go);chat.append(box,form);w.append(chat);
+  const form=document.createElement('div');form.className='ckin';const ta=document.createElement('textarea');ta.placeholder=innerWidth<900?'Napisz wiadomość…':'Napisz wiadomość… (Enter wysyła, Shift+Enter nowa linia)';const go=document.createElement('button');go.className='bt';go.textContent='Wyślij';form.append(ta,go);chat.append(box,form);area.append(chat);
   const note=document.createElement('p');note.className='cknote';note.textContent='1 token = 100 napisanych znaków, także offline. Chicken AI nie tworzy obrazów ani filmów. Tokeny kupisz w Chicken Shop za monetki wygrane w grach. ';w.append(note);
   const again=document.createElement('a');again.href='#ai';again.textContent='Pokaż wstęp';again.onclick=e=>{e.preventDefault();localStorage.removeItem('ck_intro');CHK.pageAI(m)};note.append(again);
   function bl(){bal.innerHTML='';const b=document.createElement('span');b.append(tokenEl(30),S.t+' tokenów');bal.append(b)}
@@ -384,8 +398,8 @@ CHK.pageAI=function(m){m.innerHTML='';
     const cmd=command(text);
     if(cmd){const d=add('model','');
       if(!CHK.isPro()){d.textContent='Granie i pomaganie na stronie to funkcja Planu Pro 🐔';return}
-      if(cmd.browse!=null){browse(cmd.browse);d.textContent='Idę myszkować po stronie 🐔 Podgląd i dziennik są nad czatem.'}
-      else if(cmd.play){d.textContent=play(cmd.play,cmd.color)?'Gram w: '+cmd.name+' 🐔 Podgląd jest nad czatem.':'Nie mogę teraz uruchomić tej gry.';if(!/Kurza Liga/.test(cmd.name)&&cmd.color)d.textContent+=' (kolor wybiera się tylko w Kurzej Lidze)'}
+      if(cmd.browse!=null){browse(cmd.browse);d.textContent='Idę myszkować po stronie 🐔 Podgląd i dziennik są przy czacie.'}
+      else if(cmd.play){d.textContent=play(cmd.play,cmd.color)?'Gram w: '+cmd.name+' 🐔 Podgląd jest przy czacie.':'Nie mogę teraz uruchomić tej gry.';if(!/Kurza Liga/.test(cmd.name)&&cmd.color)d.textContent+=' (kolor wybiera się tylko w Kurzej Lidze)'}
       else{d.textContent=cmd.text;if(cmd.ok){const y=document.createElement('button');y.className='bt';y.textContent='Tak, kup';y.style.marginTop='6px';y.onclick=()=>{y.remove();add('model',cmd.ok()?'Kupione ✓':'Nie udało się kupić.')};d.append(document.createElement('br'),y)}if(cmd.go)location.hash=cmd.go}
       return}
     if(IMGRE.test(text)){const d=add('model','');d.innerHTML='Ja jestem tylko chatbotem i nie wygeneruję obrazów, zdjęć ani filmów 🐔<br>Do tego służy <a href="'+aiLink()+'"><b>aplikacja Chicken AI</b></a>: jeśli masz kartę graficzną NVIDIA z co najmniej 6 GB pamięci, wygeneruje je lokalnie na Twoim komputerze. Tutaj nic za to nie płacisz.';record(current(),text,'(odesłano do aplikacji Chicken AI)');toolsUI();return}
@@ -403,6 +417,7 @@ CHK.pageAI=function(m){m.innerHTML='';
 /* ---------- Pro: kurczak-agent na czacie ---------- */
 const closePlay=()=>{const d=document.getElementById('ckplay');if(d)d.remove();document.body.classList.remove('ckbig')};
 addEventListener('hashchange',closePlay);
+addEventListener('hashchange',()=>{if(location.hash.slice(1).split('/')[0]!='ai')document.body.classList.remove('ckfs')});
 /* proste polecenia rozpoznawane bez modelu: otwieranie stron, saldo, zakupy (zawsze z potwierdzeniem) */
 const PAGES=[[/walnij|m[łl]ot(ek|kiem)/,'#graj/lis','Walnij lisa'],[/strzel|proc[ęey]/,'#graj/proca','Kurczak strzelec'],[/uciecz/,'#graj/ucieczka','Ucieczka przed lisem'],[/lig[aęią]|kurz[aąe]j? lig/,'#graj/liga','Kurza Liga'],
   [/ziaren|w[ęe][żz]/,'#graj/waz','Ziarenko po ziarenku'],[/kurnik|obron/,'#graj/kurnik','Obrona kurnika'],[/football|futbol|pi[łl]k[ęea]/,'#graj/football','Chicken Football'],[/ping/,'#graj/pingpong','Chicken Ping Pong'],
