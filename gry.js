@@ -5,13 +5,16 @@
 const OUT='#2b2118',FONT='Nunito,"Segoe UI",Arial,sans-serif';
 
 /* ---------- wspolne ---------- */
+/* podglad gry w czacie Chicken AI (#ckplay): kurczak gra za darmo - bez monetek, dodatkow i rekordow */
+function BOT(){return!!document.getElementById('ckplay')}
+const AUTO=ctl=>!!(ctl&&ctl.bot);
 const ST=(()=>{let s={};try{s=JSON.parse(localStorage.getItem('cpgry'))||{}}catch(e){}
-  return{get:(k,d)=>s[k]===undefined?d:s[k],set:(k,v)=>{s[k]=v;try{localStorage.setItem('cpgry',JSON.stringify(s))}catch(e){}}}})();
+  return{get:(k,d)=>s[k]===undefined?d:s[k],set:(k,v)=>{if(BOT())return;s[k]=v;try{localStorage.setItem('cpgry',JSON.stringify(s))}catch(e){}}}})();
 const IMC={};
 /* sklep Chicken Shop: CKU = zuzyj po 1 sztuce dodatkow gry na start rozgrywki, CKW = nagroda monetkami za wygrana (tier 0-3, -1 = brak) */
-const CKU=g=>window.CHK?CHK.use(g):{},
+const CKU=g=>window.CHK&&!BOT()?CHK.use(g):{},
   /* nagroda od razu po osiagnieciu progu: doplaca roznice do tego, co juz wyplacono w tej rozgrywce */
-  CKP=(g,t,paid,l)=>t>paid&&window.CHK&&CHK.win(g,t,l,paid)?t:paid,CKW=(g,t,l)=>{if(window.CHK&&t>=0)CHK.win(g,t,l)};
+  CKP=(g,t,paid,l)=>t>paid&&window.CHK&&!BOT()&&CHK.win(g,t,l,paid)?t:paid,CKW=(g,t,l)=>{if(window.CHK&&!BOT()&&t>=0)CHK.win(g,t,l)};
 function cimg(col){let i=IMC[col];if(i)return i;const u=typeof chick=='function'?chick(col):'';i=new Image();i.src=u;
   if(typeof CH=='undefined'||CH[col]||u!==CH['#6BBF59']||col=='#6BBF59')IMC[col]=i;return i}
 /* kurczak z obrazka (patrzy w lewo; right=true odwraca) */
@@ -87,7 +90,7 @@ function stars(g,x,y,t){for(let i=0;i<3;i++){const a=t*5+i*2.1;txt(g,'★',x+Mat
 /* =========================================================
    1. WALNIJ LISA
    ========================================================= */
-function walnij(box){
+function walnij(box,ctl){
   let B={},paid=-1;
   const c=mk(box),g=c.getContext('2d'),k=keys(),p={},KS=['KeyQ','KeyW','KeyE','KeyA','KeyS','KeyD','KeyZ','KeyX','KeyC'],KL='QWEASDZXC';
   const H=[];for(let r=0;r<3;r++)for(let q=0;q<3;q++)H.push({x:250+q*230,y:228+r*118,who:null,up:0,t:0,hit:0,dir:0,stay:1,col:'#F5C518'});
@@ -101,8 +104,10 @@ function walnij(box){
     for(const h of H)if(Math.abs(q.x-h.x)<78&&q.y<h.y+30&&q.y>h.y-135&&whack(h))return});
   c._dbg=()=>({H});
   run(c,k,dt=>{T+=dt;
+    if(AUTO(ctl)&&!ctl.started){ctl.started=1;start()}
     if(st!='play'&&(edge(k,p,'Space')|edge(k,p,'Enter')))start();
     if(st=='play'){
+      if(AUTO(ctl))H.forEach(h=>{if(h.who=='fox'&&!h.hit&&h.up>.8&&Math.random()<dt*7)whack(h)});
       KS.forEach((q,i)=>{if(edge(k,p,q))whack(H[i])});
       time-=dt;const L=Math.min(1,Math.max(0,1-time/TL()));
       paid=CKP('lis',score>=320?2:score>=220?1:score>=120?0:-1,paid,'Walnij lisa: '+score+' pkt');
@@ -139,7 +144,7 @@ function walnij(box){
 /* =========================================================
    2. KURCZAK STRZELEC
    ========================================================= */
-function proca(box){
+function proca(box,ctl){
   let B={},paid=-1;
   const c=mk(box),g=c.getContext('2d'),k=keys(),p={},A={x:172,y:368},GR=470,GV=760,PW=6.2,MAXP=140;
   let st='start',lvl=1,score=0,best=ST.get('proca',0),eggs=0,crows=[],shots=[],splats=[],fx=[],drag=null,aim={a:-.75,p:.75},msg=0,rec=false,kb=false,T=0,clr=0;
@@ -154,7 +159,15 @@ function proca(box){
   c.addEventListener('pointerdown',e=>{e.preventDefault();c.focus();if(st!='play'){begin();return}const q=pt(c,e);drag={sx:q.x,sy:q.y,x:q.x,y:q.y};kb=false;c.setPointerCapture(e.pointerId)});
   c.addEventListener('pointermove',e=>{if(!drag)return;const q=pt(c,e);drag.x=q.x;drag.y=q.y});
   const up=()=>{if(!drag)return;const v=pullVec();drag=null;if(v)shoot(v)};c.addEventListener('pointerup',up);c.addEventListener('pointercancel',()=>drag=null);
+  /* kurczak-gracz: szuka kata i sily, przy ktorych tor jajka trafia we wrone */
+  let wt=1;
+  function aimBot(){const list=crows.filter(cr=>cr.al).sort((a,b)=>a.fly-b.fly);
+    for(const cr of list)for(let pw=.3;pw<=1;pw+=.02)for(let a=-1.4;a<=.2;a+=.03){const vx=Math.cos(a)*pw*MAXP*PW;let x=A.x,y=A.y,vy=Math.sin(a)*pw*MAXP*PW;
+      for(let t=1;t<150;t++){vy+=GV/60;x+=vx/60;y+=vy/60;if(y>=GR||x>1000)break;if(Math.hypot(x-(cr.x+(cr.fly?cr.vx*t/60:0)),y-cr.y)<16)return{a,pw}}}
+    return{a:-.7,pw:.8}}
   pad(c,k);run(c,k,dt=>{T+=dt;
+    if(AUTO(ctl)&&!ctl.started){ctl.started=1;begin()}
+    if(AUTO(ctl)&&st=='play'&&eggs>0&&!shots.length&&!clr){wt-=dt;if(wt<=0){wt=.9;const r=aimBot();aim.a=r.a;aim.p=r.pw;kb=true;shoot(pullVec())}}
     if(st!='play'&&(edge(k,p,'Space')|edge(k,p,'Enter')))begin();
     if(st=='play'){
       if(k.ArrowUp||k.KeyW){aim.a=Math.max(-1.45,aim.a-dt*1.2);kb=true}if(k.ArrowDown||k.KeyS){aim.a=Math.min(.25,aim.a+dt*1.2);kb=true}
@@ -206,7 +219,7 @@ function proca(box){
 /* =========================================================
    3. UCIECZKA PRZED LISEM
    ========================================================= */
-function ucieczka(box){
+function ucieczka(box,ctl){
   let B={},paid=-1;
   const c=mk(box),g=c.getContext('2d'),k=keys(),p={},X0=40,X1=920,Y0=80,Y1=500;
   let st='start',P,F=[],grains=[],hay=[],gold=null,goldT=0,scare=0,score=0,best=ST.get('ucieczka',0),T=0,rec=false,tp=null,fx=[],ph=0,shield=false;
@@ -223,11 +236,19 @@ function ucieczka(box){
   c.addEventListener('pointerdown',e=>{e.preventDefault();c.focus();if(st!='play'){reset();return}tp=pt(c,e);c.setPointerCapture(e.pointerId)});
   c.addEventListener('pointermove',e=>{if(tp)tp=pt(c,e)});c.addEventListener('pointerup',()=>tp=null);c.addEventListener('pointercancel',()=>tp=null);
   c._dbg=()=>({P,F,addFox,set:(o)=>{if(o.score!=null)score=o.score;if(o.scare!=null)scare=o.scare;if(o.gold)gold=o.gold}});
+  /* kurczak-gracz: probuje 24 kierunkow i wybiera ten najblizej ziarna, a daleko od lisow, stogow i plotu */
+  function flee(){const goal=gold||grains.slice().sort((a,b)=>Math.hypot(a.x-P.x,a.y-P.y)-Math.hypot(b.x-P.x,b.y-P.y))[0];let best=null,bs=-1e9;
+    for(let i=0;i<24;i++){const a=i*Math.PI/12,x=P.x+Math.cos(a)*55,y=P.y+Math.sin(a)*55;if(!free(x,y,P.r-6))continue;
+      let v=-Math.hypot(goal.x-x,goal.y-y);if(!scare)for(const f of F){const d=Math.hypot(f.x-x,f.y-y);if(d<190)v-=(190-d)*5}
+      v-=Math.max(0,90-Math.min(x-X0,X1-x))+Math.max(0,90-Math.min(y-Y0,Y1-y));if(v>bs){bs=v;best=a}}
+    return best==null?[0,0]:[Math.cos(best),Math.sin(best)]}
   pad(c,k);run(c,k,dt=>{T+=dt;
+    if(AUTO(ctl)&&!ctl.started){ctl.started=1;reset()}
     if(st!='play'&&(edge(k,p,'Space')|edge(k,p,'Enter')))reset();
     if(st=='play'){
       let vx=(k.ArrowRight||k.KeyD?1:0)-(k.ArrowLeft||k.KeyA?1:0),vy=(k.ArrowDown||k.KeyS?1:0)-(k.ArrowUp||k.KeyW?1:0);
       if(!vx&&!vy&&tp){const dx=tp.x-P.x,dy=tp.y-P.y,l=Math.hypot(dx,dy);if(l>8){vx=dx/l;vy=dy/l}}
+      if(AUTO(ctl))[vx,vy]=flee();
       const l=Math.hypot(vx,vy),sp0=245*(B.ucieczka_s?1.12:1);if(l){P.x+=vx/l*sp0*dt;P.y+=vy/l*sp0*dt;if(vx)P.right=vx>0;ph+=dt*14}push(P);
       scare=Math.max(0,scare-dt);
       const fs=Math.min(212,132+score*3);
@@ -268,10 +289,11 @@ function ucieczka(box){
    4. KURZA LIGA (labirynt 5 na 5, bomby usypiajace)
    ========================================================= */
 const SKINS=[['#F5C518','Żółty'],['#6BBF59','Zielony'],['#4FA3E0','Niebieski'],['#E5534B','Czerwony'],['#8C6BFF','Fioletowy'],['#ff8fb1','Różowy'],['#ff9f1c','Pomarańczowy'],['#2ec4b6','Turkusowy'],['#ffffff','Biały'],['#555555','Czarny'],['#a0522d','Brązowy'],['#c0c0c0','Srebrny'],['#ffd700','Złoty']];
-function liga(box){
+function liga(box,ctl){
   let B={};
   const c=mk(box),g=c.getContext('2d'),k=keys(),p={},C=32,R=18,TS=30,TEAM=['#3b82f6','#ef4444'],TN=['Niebiescy','Czerwoni'];
   let own=ST.get('ligaSkins',['#F5C518']),skin=ST.get('ligaSkin','#F5C518'),stats=ST.get('ligaStats',{w:0,l:0,d:0,z:0});if(!own.includes(skin))skin=own[0];
+  if(ctl&&ctl.color)skin=ctl.color;
   let st='menu',Gd=[],TI=[],TRK=[],ents=[],bombs=[],booms=[],fx=[],time=0,clock=0,spd=1,res=null,newSkin=null,touch=false,pads={},T=0,cd=0,bg=null,me=null,foe='#E5534B';
   const hexRgb=h=>[1,3,5].map(i=>parseInt(h.slice(i,i+2),16)),cdist=(a,b)=>{const x=hexRgb(a),y=hexRgb(b);return Math.hypot(x[0]-y[0],x[1]-y[1],x[2]-y[2])};
   /* rywale zawsze w innym, wyraznie roznym kolorze niz druzyna gracza */
@@ -333,7 +355,7 @@ function liga(box){
     if(i==target&&e.bomb){/* wyjscie przez brame */const q=t.gates.find(q=>q.ti==i);e.path=[q.cell];follow(e,sp,dt);return}
     if(i==target){e.path=[];return}
     const dir=Math.sign(target-i),j=i+dir;
-    if(!e.isP){let ok=true;if(permSafe(i)){let s=j;while(s!=target&&!permSafe(s))s+=dir;for(let m=j;m!=s+dir&&ok;m+=dir){const d=Math.abs(m-i);for(let tt=(d-.8)/sp;tt<=(d+.8)/sp+.2;tt+=.04)if(tst(m,clock+Math.max(0,tt))==2){ok=false;break}}}
+    if(!e.isP||AUTO(ctl)){let ok=true;if(permSafe(i)){let s=j;while(s!=target&&!permSafe(s))s+=dir;for(let m=j;m!=s+dir&&ok;m+=dir){const d=Math.abs(m-i);for(let tt=(d-.8)/sp;tt<=(d+.8)/sp+.2;tt+=.04)if(tst(m,clock+Math.max(0,tt))==2){ok=false;break}}}
       if(!ok){e.path=[];/* czekaj na srodku bezpiecznego kafla */const tx=c+.5,ty=r+.5;if(Math.abs(tx-e.x)>.05)move(e,Math.sign(tx-e.x),0,sp*dt);else if(Math.abs(ty-e.y)>.05)move(e,0,Math.sign(ty-e.y),sp*dt);return}}
     e.path=[t.cells[j]];follow(e,sp,dt)}
   function bot(e,dt){const sp=3.7,[r,c]=cellOf(e);
@@ -361,8 +383,8 @@ function liga(box){
   function step(dt){clock+=dt;time-=dt;
     ents.forEach(e=>{if(e.sleep)return;
       if(e.fall>0){e.fall-=dt;if(e.fall<=0){const ti=e.ftrack,t=TRK[ti.t],q=ti.i<t.cells.length/2?0:t.cells.length-1;e.x=t.cells[q][1]+.5;e.y=t.cells[q][0]+.5;e.path=[]}return}
-      e.isP?player(e,dt):bot(e,dt);
-      const ox=e.x,oy=e.y;if(Math.abs(ox-e.lx)+Math.abs(oy-e.ly)<.001){e.stuck+=dt;if(e.stuck>.8&&!e.isP){e.path=[];e.plan=0;e.stuck=0}}else e.stuck=0;e.lx=ox;e.ly=oy;
+      e.isP&&!AUTO(ctl)?player(e,dt):bot(e,dt);
+      const ox=e.x,oy=e.y;if(Math.abs(ox-e.lx)+Math.abs(oy-e.ly)<.001){e.stuck+=dt;if(e.stuck>.8&&(!e.isP||AUTO(ctl))){e.path=[];e.plan=0;e.stuck=0}}else e.stuck=0;e.lx=ox;e.ly=oy;
       const[r,c]=cellOf(e),ti=TI[r]&&TI[r][c];if(ti&&tst(ti.i,clock)==2){e.fall=.7;e.ftrack=ti;fx.push({x:e.x,y:e.y-.6,s:'Plusk!',t:0})}});
     bombs.forEach(b=>{if(b.ft<b.fly){b.ft+=dt;return}b.fuse-=dt;if(b.fuse<=0){b.dead=1;booms.push({team:b.team,own:b.own,cells:blast(b.r,b.c),t:.55})}});
     bombs=bombs.filter(b=>!b.dead);
@@ -429,6 +451,7 @@ function liga(box){
     txt(g,'Wygrane: '+stats.w+' · Przegrane: '+stats.l+' · Remisy: '+stats.d+' · Uśpieni przez ciebie: '+stats.z,480,496,15,'#5b4a3a')}
   c._dbg=()=>({ents,bombs,booms,time,st,Gd,TRK,clock,me});
   pad(c,k,{b:[['Space','💣'],['KeyF','⏩']]});run(c,k,dt=>{T+=dt;
+    if(AUTO(ctl)&&!ctl.started){ctl.started=1;newMatch()}
     if(st=='menu'){const i=own.indexOf(skin);if(edge(k,p,'ArrowLeft')|edge(k,p,'KeyA')){skin=own[(i-1+own.length)%own.length];ST.set('ligaSkin',skin)}
       if(edge(k,p,'ArrowRight')|edge(k,p,'KeyD')){skin=own[(own.indexOf(skin)+1)%own.length];ST.set('ligaSkin',skin)}
       if(edge(k,p,'Enter')|edge(k,p,'Space'))newMatch();drawMenu();return}
@@ -442,7 +465,7 @@ function liga(box){
 /* =========================================================
    5. ZIARENKO PO ZIARENKU (waz z kurczaczkow)
    ========================================================= */
-function waz(box){
+function waz(box,ctl){
   let B={},paid=-1;
   const c=mk(box),g=c.getContext('2d'),k=keys(),p={},CS=40,NC=22,NR=11,X0=40,Y0=84,COLS=['#F28C28','#6BBF59','#5aa9e6','#e85d75','#9b6bd6','#F5C518'];
   let st='start',S=[],dir={x:1,y:0},q=[],acc=0,score=0,best=ST.get('waz',0),rec=false,grain=null,gold=null,goldT=0,T=0,fx=[],sw=null,dead=0;
@@ -469,12 +492,19 @@ function waz(box){
     const l=q.length?q[q.length-1]:dir,h=S[0];if(l.x)turn(0,b.y<cy(h.y)?-1:1);else turn(b.x<cx(h.x)?-1:1,0)});
   c.addEventListener('pointercancel',()=>sw=null);
   c._dbg=()=>({S,dir,step,turn,get st(){return st},set:o=>{if(o.score!=null)score=o.score;if(o.grain)grain=o.grain;if(o.gold)gold=o.gold}});
+  /* kurczak-gracz: najkrotsza droga do ziarna omijajaca ogonek; gdy jej nie ma, ruch z najwieksza wolna przestrzenia */
+  function pilot(){const h=S[0],body=new Set(S.slice(0,-1).map(s=>s.x+','+s.y)),D=[[1,0],[-1,0],[0,1],[0,-1]].filter(([x,y])=>!(x==-dir.x&&y==-dir.y));
+    const ok=(x,y)=>x>=0&&y>=0&&x<NC&&y<NR&&!body.has(x+','+y);
+    const flood=(sx,sy,t)=>{const seen=new Set([sx+','+sy]),w=[[sx,sy,0]];for(let i=0;i<w.length;i++){const[x,y,d]=w[i];if(t&&x==t.x&&y==t.y)return{n:seen.size,d};for(const[a,b]of[[1,0],[-1,0],[0,1],[0,-1]]){const nx=x+a,ny=y+b,kk=nx+','+ny;if(!seen.has(kk)&&ok(nx,ny)){seen.add(kk);w.push([nx,ny,d+1])}}}return{n:seen.size,d:1e6}};
+    let best=null,bs=-1e18;for(const[dx,dy]of D){const x=h.x+dx,y=h.y+dy;if(!ok(x,y))continue;const room=flood(x,y).n,to=grain?flood(x,y,grain).d:0,v=(room>=S.length+2?1e9:room*1e6)-to;if(v>bs){bs=v;best={x:dx,y:dy}}}
+    return best||dir}
   pad(c,k,{four:1});run(c,k,dt=>{T+=dt;dead+=dt;
+    if(AUTO(ctl)&&!ctl.started){ctl.started=1;reset()}
     if(st!='play'&&(edge(k,p,'Space')|edge(k,p,'Enter'))&&(st=='start'||dead>.6))reset();
     if(st=='play'){
       if(edge(k,p,'ArrowUp')|edge(k,p,'KeyW'))turn(0,-1);if(edge(k,p,'ArrowDown')|edge(k,p,'KeyS'))turn(0,1);
       if(edge(k,p,'ArrowLeft')|edge(k,p,'KeyA'))turn(-1,0);if(edge(k,p,'ArrowRight')|edge(k,p,'KeyD'))turn(1,0);
-      acc+=dt;let sp=speed();while(acc>=sp&&st=='play'){acc-=sp;step();sp=speed()}
+      acc+=dt;let sp=speed();while(acc>=sp&&st=='play'){acc-=sp;if(AUTO(ctl))q=[pilot()];step();sp=speed()}
       paid=CKP('waz',score>=50?2:score>=30?1:score>=15?0:-1,paid,'Ziarenko po ziarenku: '+score);
       goldT-=dt;if(!gold&&goldT<=0){gold=spot();if(gold)gold.life=6}
       if(gold){gold.life-=dt;if(gold.life<=0){gold=null;goldT=(12+Math.random()*8)*GF()}}}
@@ -514,7 +544,7 @@ function fence(g,x,y,s){g.save();g.translate(x,y);g.scale(s,s);g.lineWidth=3;g.s
   g.fillStyle='#c88d4a';rr(g,-20,-7,40,7,2);g.fill();g.stroke();rr(g,-20,5,40,7,2);g.fill();g.stroke();g.restore()}
 function wall(g,x,y,s){g.save();g.translate(x,y);g.scale(s,s);g.lineWidth=2.5;g.strokeStyle=OUT;
   for(const[bx,by,w]of[[-20,2,20],[0,2,20],[-10,-10,20],[-20,-10,10],[10,-10,10]]){g.fillStyle=(bx+by)%3?'#a9a9b3':'#9097a0';rr(g,bx,by,w,12,2);g.fill();g.stroke()}g.restore()}
-function kurnik(box){
+function kurnik(box,ctl){
   let B={};
   const c=mk(box),g=c.getContext('2d'),k=keys(),p={},CS=40,NC=24,NR=11,Y0=56,YB=Y0+NR*CS;
   const MAPS=[
@@ -642,6 +672,15 @@ function kurnik(box){
     money-=T.cost;tw[ce.x+','+ce.y]={t:tool,x:ce.x,y:ce.y,cx:ce.x*CS+20,cy:Y0+ce.y*CS+20,lv:1,cd:0,hp:T.lv[0].hp||0,max:T.lv[0].hp||0,d:PC[ce.x+','+ce.y],face:true,ph:Math.random()*6,spent:T.cost,tg:T.tg||0}}
   c.addEventListener('pointerdown',e=>{e.preventDefault();c.focus();hv=pt(c,e);if(e.button==2){rainMode=0;sel=null;return}click(hv)});
   c.addEventListener('pointermove',e=>{hv=pt(c,e)});c.addEventListener('pointerleave',()=>hv=null);c.addEventListener('contextmenu',e=>e.preventDefault());
+  /* kurczak-gracz: stawia kury przy sciezce, ulepsza je i puszcza fale */
+  let think=0,pause=2;
+  function builder(dt){think-=dt;if(st=='build')pause-=dt;if(think>0)return;think=.6;sel=null;rainMode=0;
+    const hens=Object.values(tw).filter(t=>TT[t.t].shoot),want=Math.min(18,4+wave);
+    if(hens.length<want&&money>=TT.kura.cost){let bc=null,bn=-1;for(let x=0;x<NC;x++)for(let y=0;y<NR;y++){if(!canPlace('kura',x,y))continue;let n=0;for(const q in PC){const[a,b]=q.split(',').map(Number);if(Math.hypot(a-x,b-y)<2.6)n++}if(n>bn){bn=n;bc={x,y}}}
+      if(bc){tool='kura';click({x:bc.x*CS+20,y:Y0+bc.y*CS+20});return}}
+    const t=hens.filter(t=>t.lv<TT[t.t].lv.length).sort((a,b)=>a.lv-b.lv)[0];
+    if(t){if(t.t=='kura'&&t.lv==1&&hens.indexOf(t)%3==2&&money>=TT.bomba.ev){upg(t,'bomba');return}if(money>=TT[t.t].up[t.lv-1]){upg(t);return}}
+    if(st=='build'&&pause<=0){pause=2;startWave()}}
   /* logika */
   function hurt(f,d,pierce,NEW,src){if(f.dead)return;if(f.k=='t'&&(src=='kura'||src=='lod'||src=='ninja'))d*=.15;f.lh=0;f.hp-=pierce?d:Math.max(d*.3,d-(f.arm||0));f.hit=.1;
     if(f.hp<=0){f.dead=1;f.rw=Math.round(f.rw*DF[di].r);money+=f.rw;kills++;say(f.x,f.y-30,'+'+f.rw,'#1f6f3a');
@@ -796,8 +835,10 @@ function kurnik(box){
   c._dbg=()=>({tw,F,E,Q,PC,BLK,END,step,draw,click,startWave,start,upg,sell,mkWave,counts,TT,get st(){return st},get money(){return money},get lives(){return lives},get wave(){return wave},
     set:o=>{if(o.money!=null)money=o.money;if(o.lives!=null)lives=o.lives;if(o.wave!=null)wave=o.wave;if(o.tool)tool=o.tool;if(o.sel!==undefined)sel=o.sel}});
   run(c,k,dt=>{T+=dt;dead+=dt;
+    if(AUTO(ctl)&&!ctl.started){ctl.started=1;di=0;start(0)}
     if(st=='menu'){if(edge(k,p,'KeyQ'))di=0;if(edge(k,p,'KeyW'))di=1;if(edge(k,p,'KeyE'))di=2;for(let i=0;i<3;i++)if(edge(k,p,'Digit'+(i+1)))start(i);if(st=='menu'){if(edge(k,p,'Space')|edge(k,p,'Enter'))start(mi);drawMenu();return}}
     if(edge(k,p,'Space')|edge(k,p,'Enter')){if(st=='end'){if(dead>.6)st='menu'}else startWave()}
+    if(AUTO(ctl)&&(st=='build'||st=='wave'))builder(dt);
     if(st=='build'||st=='wave'){const pk=popB()||popU();if(pk)pk.ops.forEach((o,i)=>{if(edge(k,p,'Digit'+(i+1))){if(o.id)buyU(sel,o);else upg(sel,o.to)}});else TL.forEach((t,i)=>{if(edge(k,p,'Digit'+(i+1))){tool=t;sel=null;rainMode=0}});
       if(edge(k,p,'KeyF'))act('spd');if(edge(k,p,'KeyR'))act('rain');if(edge(k,p,'Escape')){sel=null;rainMode=0}
       if(sel){if(edge(k,p,'KeyU'))upg(sel);if(edge(k,p,'KeyX'))sell(sel);if(edge(k,p,'KeyT'))sel.tg=(sel.tg+1)%4}else{edge(k,p,'KeyU');edge(k,p,'KeyX');edge(k,p,'KeyT')}
@@ -808,7 +849,7 @@ function kurnik(box){
 /* =========================================================
    7. CHICKEN FOOTBALL (im dluzej biegniesz prosto, tym mocniej kopiesz)
    ========================================================= */
-function football(box){
+function football(box,ctl){
   let B={};
   const c=mk(box),g=c.getContext('2d'),k=keys(),p={},FX=40,FY=56,FW=880,FH=460,MY=FY+FH/2,GT=MY-70,GB=MY+70,PR=17,BR=11,COL=['#F5C518','#E5534B'];
   let st='start',T=0,time=90,sc=[0,0],P=[],ball,tp=null,fx=[],wins=ST.get('footballW',0),wait=0,dead=0;
@@ -833,7 +874,7 @@ function football(box){
   function goal(team){sc[team]++;fx.push({s:team?'Gol dla botów…':'GOOOL! ⚽',t:0,big:1});wait=1.6;st='goal'}
   function step(dt){time-=dt;
     for(const q of P){q.cd-=dt;
-      if(q.me){let ux=(k.ArrowRight||k.KeyD?1:0)-(k.ArrowLeft||k.KeyA?1:0),uy=(k.ArrowDown||k.KeyS?1:0)-(k.ArrowUp||k.KeyW?1:0);
+      if(q.me&&!AUTO(ctl)){let ux=(k.ArrowRight||k.KeyD?1:0)-(k.ArrowLeft||k.KeyA?1:0),uy=(k.ArrowDown||k.KeyS?1:0)-(k.ArrowUp||k.KeyW?1:0);
         if(!ux&&!uy&&tp){const dx=tp.x-q.x,dy=tp.y-q.y;if(Math.hypot(dx,dy)>22){ux=dx;uy=dy}}steer(q,ux,uy,dt,B.football_b?1.12:1)}else bot(q,dt);
       q.x=Math.max(FX+PR,Math.min(FX+FW-PR,q.x+q.vx*dt));q.y=Math.max(FY+PR,Math.min(FY+FH-PR,q.y+q.vy*dt))}
     for(let i=0;i<P.length;i++)for(let j=i+1;j<P.length;j++){const a=P[i],b=P[j],dx=b.x-a.x,dy=b.y-a.y,d=Math.hypot(dx,dy);if(d>0&&d<PR*2){const m=(PR*2-d)/2;a.x-=dx/d*m;a.y-=dy/d*m;b.x+=dx/d*m;b.y+=dy/d*m}}
@@ -849,6 +890,7 @@ function football(box){
   kickoff();
   c._dbg=()=>({P,ball,step,get st(){return st},sc,set:o=>{if(o.time!=null)time=o.time}});
   pad(c,k);run(c,k,dt=>{T+=dt;dead+=dt;
+    if(AUTO(ctl)&&!ctl.started){ctl.started=1;reset()}
     if(st!='play'&&st!='goal'&&(edge(k,p,'Space')|edge(k,p,'Enter'))&&(st=='start'||dead>.8))reset();
     if(st=='play'){if(wait>0)wait-=dt;else step(dt)}
     if(st=='goal'){wait-=dt;if(wait<=0){st='play';kickoff()}}
@@ -881,7 +923,7 @@ function football(box){
 /* =========================================================
    8. CHICKEN PING PONG (pierwszy do 7 punktow, 3 poziomy trudnosci)
    ========================================================= */
-function pingpong(box){
+function pingpong(box,ctl){
   let B={};
   const c=mk(box),g=c.getContext('2d'),k=keys(),p={},FX=40,FY=56,FW=880,FH=460,MY=FY+FH/2,PW=14,PH=96,BR=11,WIN=7,LX=FX+34,RX=FX+FW-34;
   const LV=[{n:'Łatwy',sp:260,aim:.15,err:80,rt:.3,v0:330,acc:26,col:'#1f9d55',d:'Wolny bot, który często się myli.'},
@@ -902,6 +944,7 @@ function pingpong(box){
     if(sc[w]>=WIN){st='end';dead=0;if(!w){wins[lv]++;ST.set('pingW'+lv,wins[lv]);CKW('pingpong',lv,'Chicken Ping Pong')}if(maxR>bests[lv]){bests[lv]=maxR;ST.set('pingB'+lv,maxR)}return}
     if(maxR>bests[lv]){bests[lv]=maxR;ST.set('pingB'+lv,maxR)}serve(w?1:-1)}
   function step(dt){const L=LV[lv];
+    if(AUTO(ctl)){if(ball.vx<0){const t=(ball.x-LX-PW/2-BR)/-ball.vx,H=FH-2*BR;let y=ball.y-FY-BR+ball.vy*t;y=((y%(2*H))+2*H)%(2*H);if(y>H)y=2*H-y;ptr=y+FY+BR+Math.sin(rally*2.3)*PHM()*.35}else ptr=MY}
     let dy=(k.ArrowDown||k.KeyS?1:0)-(k.ArrowUp||k.KeyW?1:0),py=me.y;
     if(dy)me.y+=dy*560*dt;else if(ptr!=null){const d=ptr-me.y;me.y+=Math.sign(d)*Math.min(Math.abs(d),820*dt)}
     me.y=cl(me.y,FY+PHM()/2,FY+FH-PHM()/2);me.vy=(me.y-py)/Math.max(dt,.001);
@@ -922,6 +965,7 @@ function pingpong(box){
   function pad2(x,y,h,col,right,pd){g.fillStyle='rgba(0,0,0,.18)';g.beginPath();g.ellipse(x+(right?-6:6),y+h/2+8,26,7,0,0,7);g.fill();
     chk(g,x+(right?24:-24),y,50,col,!right);g.save();g.translate(x,y);const kk=pd.kick>0?(right?-5:5):0;g.fillStyle='#b07a3c';g.strokeStyle=OUT;g.lineWidth=3;rr(g,-PW/2+kk,-h/2,PW,h,6);g.fill();g.stroke();g.fillStyle='#d95b43';rr(g,-PW/2+3+kk,-h/2+8,PW-6,h-16,4);g.fill();g.restore()}
   run(c,k,dt=>{T+=dt;dead+=dt;
+    if(AUTO(ctl)&&!ctl.started){ctl.started=1;begin(1)}
     if(st=='menu'){for(let i=0;i<4;i++)if(edge(k,p,'Digit'+(i+1)))begin(i);if(st=='menu'&&(edge(k,p,'Space')|edge(k,p,'Enter')))begin(lv)}
     else if(st=='end'){if(dead>.6&&(edge(k,p,'Space')|edge(k,p,'Enter')))st='menu'}
     else step(dt);

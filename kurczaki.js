@@ -6,7 +6,7 @@
 (function(){
 'use strict';
 const SALT='kurczak-2026-złote-jajko',KEY='cpck',REWARD=[50,100,150,200],TIERN=['Łatwy','Normalny','Trudny','HIPER'];
-/* Adres wlasnego proxy Gemini (np. Cloudflare Worker z ukrytym kluczem) dla planu Chicken. Gdy pusty, Gemini dziala tylko z kluczem wklejonym w trybie edycji (?edit). Plan Pro nie jest na razie pokazywany; planowana cena: 10 000 monetek miesiecznie albo 100 000 rocznie. */
+/* Adres wlasnego proxy Gemini (np. Cloudflare Worker z ukrytym kluczem) dla planu Chicken. Gdy pusty, Gemini dziala tylko z kluczem wklejonym w trybie edycji (?edit). Plan Pro (WebLLM) kupuje sie za monetki: 10 000 na miesiac albo 100 000 na rok. */
 const PROXY='';
 const h53=s=>{let a=0xdeadbeef,b=0x41c6ce57;for(let i=0;i<s.length;i++){const c=s.charCodeAt(i);a=Math.imul(a^c,2654435761);b=Math.imul(b^c,1597334677)}
   a=Math.imul(a^(a>>>16),2246822507)^Math.imul(b^(b>>>13),3266489909);b=Math.imul(b^(b>>>16),2246822507)^Math.imul(a^(a>>>13),3266489909);
@@ -21,6 +21,7 @@ function load(){try{const raw=localStorage.getItem(KEY);if(!raw)return;const i=r
   if(!o.v){S.c=Math.max(S.c,START_C);S.t=Math.max(S.t,START_T)}}catch(e){if(localStorage.getItem(KEY)){tampered=true}S=NEW()}}
 function save(){S.n++;const body=b64(JSON.stringify(S));try{localStorage.setItem(KEY,body+'.'+h53(body+SALT))}catch(e){}pill();ls.forEach(f=>f())}
 const ls=[];load();
+addEventListener('storage',e=>{if(e.key==KEY){load();pill();ls.forEach(f=>f())}});
 
 /* ---------- sklep: dodatki do gier ---------- */
 const GAMES=[['lis','Walnij lisa'],['proca','Kurczak strzelec'],['ucieczka','Ucieczka przed lisem'],['liga','Kurza Liga'],['waz','Ziarenko po ziarenku'],['kurnik','Obrona kurnika'],['football','Chicken Football'],['pingpong','Chicken Ping Pong']];
@@ -41,6 +42,7 @@ const ITEMS=[
  {id:'football_k',g:'football',n:'Mocny kop',d:'Piłka po Twoim kopnięciu leci 15% mocniej.',p:250,i:'⚽'},
  {id:'pingpong_p',g:'pingpong',n:'Większa paletka',d:'Twoja deska jest o 30% dłuższa.',p:200,i:'🏓'},
  {id:'pingpong_s',g:'pingpong',n:'Wolne jajko',d:'Jajko przyspiesza o połowę wolniej.',p:250,i:'🐌'}];
+const PRO={m:{price:10000,days:30,n:'miesiąc'},y:{price:100000,days:365,n:'rok'}},DAILY=5;
 const PACKS=[[1,100],[5,500],[10,1000]];  /* [tokeny, monetki]: 100 monetek = 1 token */
 
 /* ---------- moneta z wygrawerowana glowa kurczaka ---------- */
@@ -79,7 +81,11 @@ const CHK={
   buyTokens(tokens,coins){if(S.c<coins)return false;S.c-=coins;S.t+=tokens;save();toast('+'+tokens+' tokenów','−'+coins+' monetek');return true},
   /* pierwsze pobranie programu = 100 tokenow */
   download(name){S.dl=S.dl||{};if(S.dl[name])return 0;S.dl[name]=1;S.t+=100;save();toast('+100 tokenów','Pierwsze pobranie: '+name);return 100},
-  onChange:f=>ls.push(f)
+  onChange:f=>ls.push(f),
+  isPro:()=>(S.pro||0)>Date.now(),proUntil:()=>S.pro||0,
+  buyPro(k){const P=PRO[k];if(!P||S.c<P.price)return false;S.c-=P.price;S.pro=Math.max(Date.now(),S.pro||0)+P.days*864e5;save();toast('Plan Pro aktywny','−'+P.price+' monetek');CHK.daily();return true},
+  /* Pro: codzienne tokeny, raz na dzien kalendarzowy */
+  daily(){if(!CHK.isPro())return 0;const d=new Date().toLocaleDateString('sv');if(S.day&&d<=S.day)return 0;S.day=d;S.t+=DAILY;save();toast('+'+DAILY+' tokenów','Codzienne tokeny Pro');return DAILY}
 };
 window.CHK=CHK;
 
@@ -89,7 +95,7 @@ body:has(#lk:not([hidden])) #ckp{margin-right:72px}
 #ckp{margin-left:auto;display:flex;gap:6px;align-items:center;text-decoration:none}
 #ckp span{display:inline-flex;align-items:center;gap:6px;background:var(--card);border:1px solid var(--ln);border-radius:22px;padding:4px 12px 4px 5px;font:900 15px var(--F);color:var(--tx)}
 #ckp span.t{border-color:#f6c21a}
-#cktoast{position:fixed;right:16px;bottom:16px;z-index:90;display:flex;flex-direction:column;gap:8px;pointer-events:none}
+#cktoast{position:fixed;right:16px;bottom:16px;z-index:1100;display:flex;flex-direction:column;gap:8px;pointer-events:none}
 #cktoast div{background:#2b2118;color:#fff;border-radius:14px;padding:8px 16px 8px 10px;display:flex;gap:10px;align-items:center;font:800 15px var(--F);box-shadow:0 8px 24px #0006;animation:ckin .3s}
 #cktoast small{display:block;font-weight:600;color:#ffe9a8;font-size:12px}
 @keyframes ckin{from{transform:translateY(20px);opacity:0}}
@@ -142,7 +148,22 @@ body:has(#lk:not([hidden])) #ckp{margin-right:72px}
 .cknav{display:flex;gap:10px;justify-content:center;align-items:center;margin-top:16px}.cknav i{width:9px;height:9px;border-radius:50%;background:var(--ln)}.cknav i.on{background:var(--acc)}
 .ckarr{width:54px;height:54px;border-radius:50%;border:0;background:var(--acc);color:#fff;font-size:26px;cursor:pointer}
 .ckov{position:fixed;inset:0;z-index:80;background:#0008;display:flex;align-items:center;justify-content:center;padding:16px}.ckov[hidden]{display:none}.ckov .ckset{background:var(--card);max-width:380px;width:100%;text-align:center;border-style:solid}
-.ckplans{max-width:340px;margin:0 auto}
+.ckplans{display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:12px}.ckplans .bt{margin-top:6px}.ckplans .bt[disabled]{opacity:.45;cursor:default}.ckinfo{font-size:12px;color:var(--mu)}
+.ckbarrow{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-bottom:10px}.ckbarrow select{width:auto;max-width:100%}.ckbarrow .bt{padding-top:6px;padding-bottom:6px}.ckbarrow .bt[disabled]{opacity:.45}
+.ckcur{display:inline-block;width:8px;height:1.05em;margin-left:3px;border-radius:3px;background:var(--acc);vertical-align:text-bottom;animation:ckcur .9s ease-in-out infinite}@keyframes ckcur{50%{opacity:.15}}
+.ckplay{border:2px solid #f6c21a;border-radius:14px;background:var(--card);padding:8px;margin-bottom:10px}
+.ckplay .ckbarrow{margin:0 0 8px}.ckplay .stage{position:relative;max-width:560px;margin:0 auto}.ckplay .lock{position:absolute;inset:0;z-index:2}.ckplay .lock[hidden]{display:none}
+.ckplay.big{position:fixed;inset:0;z-index:1000;margin:0;border-radius:0;display:flex;flex-direction:column;justify-content:center;overflow-x:hidden;overflow-y:auto;background:var(--bg,#14151F)}
+.ckplay.big .ckbarrow{justify-content:center;flex:none}.ckplay.big .stage{width:min(96vw,calc((100vh - 130px)*1.777));max-width:none;flex:none}
+.ckchips{display:flex;gap:8px;overflow-x:auto;padding:2px 2px 8px;margin-bottom:4px;scrollbar-width:thin}
+.ckchip{flex:none;display:inline-flex;align-items:center;background:var(--card);border:1.5px solid var(--ln);border-radius:999px;color:var(--tx);font:700 14px var(--F);transition:border-color .15s,background .15s}
+.ckchip:hover{border-color:var(--acc)}.ckchip button{border:0;background:none;color:inherit;font:inherit;cursor:pointer}.ckchip .t{padding:8px 14px;max-width:180px;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+.ckchip.on{background:var(--acc);border-color:var(--acc);color:#fff}.ckchip .x{margin-right:5px;width:24px;height:24px;border-radius:50%;background:#fff3;font-size:11px;padding:0}.ckchip .x:hover{background:#fff6}
+.ckchip.new{border-style:dashed;border-color:var(--acc);color:var(--acc);padding:8px 14px;cursor:pointer}.ckchips [disabled],.ckbarrow .ckpill[disabled],.ckseg button[disabled]{opacity:.45;cursor:default}
+.ckseg{display:inline-flex;gap:3px;padding:3px;background:var(--card);border:1.5px solid var(--ln);border-radius:999px}.ckseg button{border:0;background:none;color:var(--tx);font:700 13px var(--F);padding:6px 12px;border-radius:999px;cursor:pointer}.ckseg button.on{background:var(--acc);color:#fff}
+.ckpill{border:1.5px solid var(--ln);background:var(--card);color:var(--tx);border-radius:999px;font:700 13px var(--F);padding:9px 14px;cursor:pointer}.ckpill.on{background:var(--acc);border-color:var(--acc);color:#fff}.ckpill.gold{border-color:#f6c21a;background:#f6c21a22}
+body.ckbig main{z-index:1000}.ckplay .stage.web{max-width:760px;overflow:hidden;border:3px solid #2b2118;border-radius:12px;background:#fff}.stage.web iframe{width:1100px;height:690px;border:0;transform-origin:0 0;display:block}
+.ckplay.big .stage.web{width:min(96vw,calc((100vh - 220px)*1.594))}.cklog{max-width:760px;width:100%;margin:8px auto 0;max-height:110px;overflow-y:auto;font:12px/1.6 Consolas,monospace;color:var(--mu);white-space:pre-wrap;flex:none}
 `;document.head.appendChild(css);
 let pl,tt;
 function pill(){if(!pl)return;pl.innerHTML='';const a=document.createElement('span');a.title='Monetki';a.append(coinEl(26,'sys'),String(S.c));
@@ -180,35 +201,66 @@ function aiLink(){let id=null;try{const a=(typeof D!='undefined'&&D.c&&D.c.gry)|
 function md(s){let h=esc(s);h=h.replace(/```[a-z0-9+#-]*\n?([\s\S]*?)```/gi,(_,c)=>'<pre><code>'+c.replace(/\n$/,'')+'</code></pre>');
   h=h.replace(/`([^`\n]+)`/g,'<code>$1</code>').replace(/\*\*([^*\n]+)\*\*/g,'<b>$1</b>').replace(/(<\/pre>)\n/g,'$1');return h.replace(/\n/g,'<br>').replace(/<pre><code>([\s\S]*?)<\/code><\/pre>/g,(m)=>m.replace(/<br>/g,'\n'))}
 const codeLines=t=>{let n=0;t.replace(/```[^\n]*\n([\s\S]*?)```/g,(_,c)=>{n+=c.split('\n').filter(l=>l.trim()).length});return n};
-let hist=[];try{hist=JSON.parse(sessionStorage.getItem('ck_chat'))||[]}catch(e){}
+/* zapisane czaty (Free i Pro), w tej przegladarce */
+let chats=[],curId='';try{chats=JSON.parse(localStorage.getItem('ck_chats'))||[]}catch(e){}curId=localStorage.getItem('ck_cur')||'';
+try{const old=JSON.parse(sessionStorage.getItem('ck_chat'));if(old&&old.length&&!chats.length)chats=[{id:'c1',title:old[0].text.slice(0,30),msgs:old}];sessionStorage.removeItem('ck_chat')}catch(e){}
+function current(){let c=chats.find(x=>x.id==curId);if(!c){c=chats[0]||newChat();curId=c.id}return c}
+function newChat(){const empty=chats.find(x=>!x.msgs.length);if(empty){curId=empty.id;return empty}const c={id:'c'+Date.now(),title:'Nowy czat',msgs:[]};chats.unshift(c);chats=chats.slice(0,20);curId=c.id;return c}
+function saveChats(){try{localStorage.setItem('ck_chats',JSON.stringify(chats));localStorage.setItem('ck_cur',curId)}catch(e){}}
+function record(c,u,a){if(!c.msgs.length)c.title=u.slice(0,30);c.msgs.push({role:'user',text:u},{role:'model',text:a});c.msgs=c.msgs.slice(-60);saveChats()}
 /* ---------- limit Gemini (kurczak idzie spac) i tryb offline (WebLLM) ---------- */
 const OFFMODEL='Qwen2.5-1.5B-Instruct-q4f16_1-MLC',OFFLIB='https://esm.run/@mlc-ai/web-llm';
 const lim=()=>{const e=new Error('LIMIT');e.wait=90;return e};
-let OFF=null;const offReady=()=>localStorage.getItem('ck_off')==OFFMODEL;
-async function offEngine(onp){if(OFF)return OFF;if(!navigator.gpu)throw new Error('NOGPU');const wl=await import(OFFLIB);
-  OFF=await wl.CreateMLCEngine(OFFMODEL,{initProgressCallback:p=>onp&&onp(p)});localStorage.setItem('ck_off',OFFMODEL);return OFF}
-async function askOffline(msgs,onp){const e=await offEngine(onp);
-  const r=await e.chat.completions.create({messages:[{role:'system',content:SYS},...msgs.map(x=>({role:x.role=='user'?'user':'assistant',content:x.text}))],temperature:.7,max_tokens:700});
-  return r.choices[0].message.content||''}
+/* modele: Free ma tylko zwykly; Pro wybiera szybki / zwykly / madry albo tryb kodu. gb = potrzebna pamiec karty */
+const MODELS={fast:{id:'Qwen2.5-0.5B-Instruct-q4f16_1-MLC',n:'Szybki (słabszy)',gb:'0,9'},normal:{id:OFFMODEL,n:'Zwykły',gb:'1,6'},
+  smart:{id:'Qwen2.5-3B-Instruct-q4f16_1-MLC',n:'Mądry (wolniejszy)',gb:'2,5'},code:{id:'Qwen2.5-Coder-3B-Instruct-q4f16_1-MLC',n:'Kod',gb:'2,5'}};
+const codeOn=()=>CHK.isPro()&&localStorage.getItem('ck_code')=='1';
+const pick=()=>!CHK.isPro()?MODELS.normal:codeOn()?MODELS.code:MODELS[localStorage.getItem('ck_model')]||MODELS.normal;
+/* ctx = okno modelu, hist = ile wpisow, chars = limit znakow historii (zeby zmiescila sie w oknie), max = dlugosc odpowiedzi */
+const conf=()=>CHK.isPro()?{ctx:8192,hist:30,chars:13000,max:1400}:{ctx:4096,hist:12,chars:6000,max:700};
+const SYSCODE=' Tryb kodu: jesteś teraz asystentem programisty. Podawaj działający kod w blokach ``` z nazwą języka, a wyjaśnienia krótko.';
+const sysNow=()=>SYS+(codeOn()?SYSCODE:'');
+function recent(all){const c=conf(),out=[];let n=0;for(let i=all.length-1;i>=0&&out.length<c.hist;i--){n+=all[i].text.length;if(out.length&&n>c.chars)break;out.unshift(all[i])}
+  while(out.length>1&&out[0].role!='user')out.shift();return out}
+const have=()=>{let a=[];try{a=JSON.parse(localStorage.getItem('ck_models'))||[]}catch(e){}const o=localStorage.getItem('ck_off');if(o)a.push(o);return a};
+let OFF=null,OFFKEY='';const offReady=()=>have().includes(pick().id);
+async function offEngine(onp){const m=pick(),c=conf(),key=m.id+'|'+c.ctx;if(OFF&&OFFKEY==key)return OFF;if(!navigator.gpu)throw new Error('NOGPU');const wl=await import(OFFLIB);
+  if(OFF){try{await OFF.unload()}catch(e){}OFF=null}
+  OFF=await wl.CreateMLCEngine(m.id,{initProgressCallback:p=>onp&&onp(p)},{context_window_size:c.ctx});OFFKEY=key;
+  const a=have();if(!a.includes(m.id))a.push(m.id);localStorage.setItem('ck_models',JSON.stringify([...new Set(a)]));return OFF}
+async function askOffline(msgs,onp,ont){const e=await offEngine(onp);if(onp)onp({progress:1});
+  const r=await e.chat.completions.create({messages:[{role:'system',content:sysNow()},...msgs.map(x=>({role:x.role=='user'?'user':'assistant',content:x.text}))],temperature:codeOn()?.3:.7,max_tokens:conf().max,stream:true});
+  let t='';for await(const c of r){t+=((c.choices[0]||{}).delta||{}).content||'';if(ont)ont(t)}
+  return t}
+/* plynne pisanie: tekst dogania to, co juz przyszlo z modelu, klatka po klatce */
+function typer(el,box){let target='',n=0,raf=0,end=null;
+  const draw=()=>{const near=box.scrollHeight-box.scrollTop-box.clientHeight<80;let t=target.slice(0,Math.floor(n));if((t.match(/```/g)||[]).length%2)t+='\n```';
+    el.innerHTML=md(t)+'<span class="ckcur"></span>';if(near)box.scrollTop=box.scrollHeight};
+  const tick=()=>{raf=0;if(!el.isConnected||document.hidden)n=target.length;else n=Math.min(target.length,n+Math.max(.6,(target.length-n)*.05));
+    if(el.isConnected)draw();if(n<target.length)raf=requestAnimationFrame(tick);else if(end)end()};
+  const kick=()=>{if(!raf)raf=requestAnimationFrame(tick)};
+  return{push(t){if(!t)return;target=t;if(document.hidden){n=t.length;draw()}else kick()},
+    finish(t){target=t;return new Promise(res=>{end=res;if(document.hidden||!el.isConnected){n=t.length;res()}else kick()})},
+    stop(){cancelAnimationFrame(raf);raf=0}}}
 /* klucz Gemini wklejany raz w trybie edycji; zostaje tylko w tej przegladarce */
 const gkey=()=>{try{return JSON.parse(localStorage.getItem('ck_ai')).key||''}catch(e){return''}};
 async function askOnline(msgs){
-  if(PROXY){const r=await fetch(PROXY,{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({system:SYS,messages:msgs})});
+  if(PROXY){const r=await fetch(PROXY,{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({system:sysNow(),messages:msgs})});
     if(r.status==429)throw lim();if(!r.ok)throw new Error('Serwer odpowiedział błędem '+r.status);const j=await r.json();return j.text||j.reply||''}
-  const body={systemInstruction:{parts:[{text:SYS}]},contents:msgs.map(x=>({role:x.role=='user'?'user':'model',parts:[{text:x.text}]}))};
+  const body={systemInstruction:{parts:[{text:sysNow()}]},contents:msgs.map(x=>({role:x.role=='user'?'user':'model',parts:[{text:x.text}]}))};
   const r=await fetch('https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent',{method:'POST',headers:{'content-type':'application/json','x-goog-api-key':gkey()},body:JSON.stringify(body)});
   const j=await r.json();if(r.status==429||(j.error&&j.error.status=='RESOURCE_EXHAUSTED'))throw lim();
   if(!r.ok)throw new Error((j.error&&j.error.message)||'Błąd '+r.status);
   const t=(((j.candidates||[])[0]||{}).content||{}).parts;return t?t.map(p=>p.text||'').join(''):'(brak odpowiedzi)'}
 const usesGemini=()=>!!(PROXY||gkey());
 /* z kluczem (albo proxy): Gemini; bez niego (i bez internetu albo przy awarii): lokalny model WebLLM */
-async function ask(msgs,onp){
+async function ask(msgs,onp,ont){
   if(usesGemini()&&navigator.onLine!==false){
     try{return{text:await askOnline(msgs)}}
     catch(e){if(e.message=='LIMIT'||!offReady()){if(e instanceof TypeError)throw new Error('NONET');throw e}}}
   if(!offReady())throw new Error('OFFNOMODEL')
-  return{text:await askOffline(msgs,onp),offline:true}}
-function intro(m,done){let k=0;const w=document.createElement('div');w.className='ckw ckint';m.append(w)
+  return{text:await askOffline(msgs,onp,ont),offline:true}}
+function intro(m,done,first){let k=first||0;const w=document.createElement('div');w.className='ckw ckint';m.append(w)
   const el=(tag,cls,html)=>{const e=document.createElement(tag);if(cls)e.className=cls;if(html)e.innerHTML=html;return e}
   function draw(){w.innerHTML='';const c=el('div','ckslide');w.append(c)
     if(k==0){c.append(el('img','ckhero'),el('h1','','Chatuj z Chicken AI na stronie!'),el('p','','Pobierz WEBLLM w minutę i ciesz się Chicken AI.'));c.querySelector('img').src='img/ck/chicken-ai.png'}
@@ -216,8 +268,13 @@ function intro(m,done){let k=0;const w=document.createElement('div');w.className
       const b=el('div','ckbal'),t=el('span'),mo=el('span');t.append(tokenEl(30),START_T+' tokenów');mo.append(coinEl(30,'sys'),START_C+' monetek');b.append(t,mo);c.append(el('p','','Na start masz:'),b)}
     if(k==2){c.append(el('h1','','Zacznij teraz'));const g=el('div','ckplans');c.append(g)
       const plan=(name,list,label,on)=>{const d=el('div','ckc','<b>'+name+'</b><ul>'+list.map(x=>'<li>'+x+'</li>').join('')+'</ul>'),bt=el('button','bt');bt.textContent=label;bt.disabled=!on;if(on)bt.onclick=on;d.append(bt);g.append(d)}
-      const go=p=>{localStorage.setItem('ck_plan',p);localStorage.setItem('ck_intro','1');w.remove();done()}
-      plan('Plan Free',['działa na Twoim komputerze (WEBLLM)','trochę wolniejszy','brak codziennych tokenów','gorszy w tworzeniu programów','pobranie: ok. 1,6 GB'],'Wybierz Free',()=>go('free'))}
+      const go=p=>{localStorage.setItem('ck_plan',p);localStorage.setItem('ck_intro','1');w.remove();done()};
+      const card=(name,list,btns,info)=>{const d=el('div','ckc','<b>'+name+'</b><ul>'+list.map(x=>'<li>'+x+'</li>').join('')+'</ul>'+(info?'<span class="ckinfo">'+info+'</span>':''));
+        btns.forEach(([label,on])=>{const bt=el('button','bt');bt.textContent=label;bt.disabled=!on;if(on)bt.onclick=on;d.append(bt)});g.append(d)};
+      card('Plan Free',['model Zwykły na Twoim komputerze (WEBLLM)','zapisane czaty','krótsza pamięć rozmowy','brak codziennych tokenów','model potrzebuje ok. 1,6 GB pamięci'],[[CHK.isPro()?'Zostań przy czacie':'Wybierz Free',()=>go(CHK.isPro()?'pro':'free')]]);
+      const buy=k=>[PRO[k].price.toLocaleString('pl-PL')+' monetek / '+PRO[k].n,S.c>=PRO[k].price?()=>{if(CHK.buyPro(k))go('pro')}:null];
+      card('Plan Pro 🐔',['wszystko z Free','kurczak gra w gry (możesz przejąć sterowanie)','kurczak myszkuje po stronie z podglądem i dziennikiem','pomaga na stronie: otwiera, liczy monety, kupuje za Twoją zgodą','tryb kodu','model do wyboru: szybszy albo mądrzejszy','dłuższa pamięć i dłuższe odpowiedzi',DAILY+' tokenów codziennie'],[buy('m'),buy('y')],
+        CHK.isPro()?'Masz Pro do '+new Date(S.pro).toLocaleDateString('pl-PL'):'Masz '+S.c+' monetek. Pro potrzebuje mocniejszej karty graficznej.')}
     const nav=el('div','cknav');if(k>0){const b=el('button','ckarr','←');b.title='Wstecz';b.onclick=()=>{k--;draw()};nav.append(b)}
     for(let i=0;i<3;i++)nav.append(el('i',i==k?'on':''))
     if(k<2){const b=el('button','ckarr','→');b.title='Dalej';b.onclick=()=>{k++;draw()};nav.append(b)}w.append(nav)}
@@ -235,6 +292,49 @@ CHK.pageAI=function(m){m.innerHTML='';
       b.onclick=()=>{if(i.value.trim()){localStorage.setItem('ck_ai',JSON.stringify({key:i.value.trim()}));keyUI();offUI()}};d.append(i,b)}
     keyBox.append(d)}
   const offBox=document.createElement('div');w.append(offBox);
+  const tools=document.createElement('div');w.append(tools);const bar1=document.createElement('div');bar1.className='ckbarrow';const bar2=document.createElement('div');bar2.className='ckbarrow';tools.append(bar1,bar2);
+  const playBox=document.createElement('div');w.append(playBox);
+  /* podglad: ta sama gra co na stronie, sterowana przez kurczaka; mozna przejac i oddac sterowanie */
+  function play(id,color){const gm=(window.GRY||[]).find(x=>x.id==id);if(!gm)return false;closePlay();playBox.innerHTML='';
+    const d=document.createElement('div');d.className='ckplay';d.id='ckplay';const bar=document.createElement('div');bar.className='ckbarrow';const name=document.createElement('b');
+    const ctl={bot:true,color},stage=document.createElement('div');stage.className='stage';const gbox=document.createElement('div'),shield=document.createElement('div');shield.className='lock';stage.append(gbox,shield);
+    const label=()=>{name.textContent=gm.name+' · '+(ctl.bot?'gra kurczak 🐔':'grasz Ty');take.textContent=ctl.bot?'Przejmij kontrolę':'Oddaj kontrolę';shield.hidden=!ctl.bot};
+    const mkb=(t,cls,on)=>{const b=document.createElement('button');b.className=cls;b.textContent=t;b.onclick=on;return b};
+    const take=mkb('','bt',()=>{ctl.bot=!ctl.bot;take.blur();label();const cv=gbox.querySelector('canvas');if(!ctl.bot&&cv)cv.focus({preventScroll:true})});
+    const big=mkb('Powiększ','bt w',()=>{const on=d.classList.toggle('big');document.body.classList.toggle('ckbig',on);if(d.fit)d.fit();
+      big.textContent=on?'Pomniejsz':'Powiększ';big.blur()});
+    bar.append(name,take,big,mkb('Zamknij','bt w',closePlay));d.append(bar,stage);playBox.append(d);label();gm.run(gbox,ctl);d.scrollIntoView({block:'nearest'});return true}
+  /* myszkowanie: ta strona w ramce, kurczak rusza kursorem, klika tylko linki wewnetrzne (nic nie kupuje i nie pobiera) */
+  function browse(first){closePlay();playBox.innerHTML='';
+    const d=document.createElement('div');d.className='ckplay';d.id='ckplay';const bar=document.createElement('div');bar.className='ckbarrow';const name=document.createElement('b');
+    const stage=document.createElement('div');stage.className='stage web';const fr=document.createElement('iframe');fr.title='Podgląd strony';fr.src=location.pathname+'#home';const shield=document.createElement('div');shield.className='lock';stage.append(fr,shield);
+    const log=document.createElement('div');log.className='cklog';let bot=true,done=false;
+    const note=t=>{const e=document.createElement('div');e.textContent=new Date().toLocaleTimeString('pl-PL')+'  '+t;log.append(e);log.scrollTop=log.scrollHeight};
+    const label=()=>{name.textContent=done?'Zwiedzanie skończone 🐔':bot?'Kurczak myszkuje 🐔':'Sterujesz Ty';take.textContent=bot?'Przejmij kontrolę':'Oddaj kontrolę';shield.hidden=!bot||done};
+    const mkb=(t,cls,on)=>{const b=document.createElement('button');b.className=cls;b.textContent=t;b.onclick=on;return b};
+    const take=mkb('','bt',()=>{bot=!bot;note(bot?'Kurczak wraca do myszkowania':'Przejęto kontrolę');label();take.blur()});
+    const big=mkb('Powiększ','bt w',()=>{const on=d.classList.toggle('big');document.body.classList.toggle('ckbig',on);big.textContent=on?'Pomniejsz':'Powiększ';d.fit();big.blur()});
+    d.fit=()=>{const W=stage.clientWidth;if(W){fr.style.transform='scale('+W/1100+')';stage.style.height=Math.round(690*W/1100)+'px'}};
+    bar.append(name,take,big,mkb('Zamknij','bt w',closePlay));d.append(bar,stage,log);playBox.append(d);label();d.fit();if(window.ResizeObserver)new ResizeObserver(d.fit).observe(stage);
+    const wait=ms=>new Promise(r=>setTimeout(r,ms));
+    /* czeka, az kurczak znow ma kontrole; false = podglad zamkniety */
+    const go2=async ms=>{await wait(ms);while(d.isConnected&&!bot)await wait(300);return d.isConnected};
+    fr.onload=async()=>{fr.onload=null;const doc=fr.contentDocument,win=fr.contentWindow;if(!doc)return;
+      const cur=doc.createElement('img');cur.src='img/ck/chicken-ai.png';cur.alt='';cur.style.cssText='position:fixed;left:520px;top:320px;width:56px;height:56px;object-fit:contain;z-index:99999;pointer-events:none;transition:left .7s,top .7s,transform .15s;filter:drop-shadow(0 4px 6px #0008)';doc.body.append(cur);
+      const point=async el=>{el.scrollIntoView({block:'nearest'});const r=el.getBoundingClientRect();cur.style.left=r.left+r.width*.6+'px';cur.style.top=r.top+r.height*.4+'px';if(!await go2(850))return false;el.style.outline='3px solid #f6c21a';cur.style.transform='scale(.8)';await wait(180);cur.style.transform='';setTimeout(()=>el.style.outline='',600);return d.isConnected};
+      const head=()=>{const h=doc.querySelector('main h1, main h2');return h?h.textContent.trim().slice(0,60):''};
+      let pages=['gry','graj','minecraft','pisanie','sklep','info','home'];if(first){const f=first.split('/')[0];pages=[f,...pages.filter(x=>x!=f)]}
+      note('Start: strona główna');
+      for(const pg of pages){const nav=doc.querySelector('#nav'),link=[...doc.querySelectorAll('#nav a')].find(a=>a.getAttribute('href').slice(1).split('/')[0]==pg);if(!link)continue;
+        nav.classList.add('o');if(!await go2(350))return;if(!await point(link))return;win.location.hash=link.getAttribute('href');nav.classList.remove('o');if(!await go2(800))return;
+        note('Otwieram: '+link.textContent+(head()?' · '+head():''));
+        for(let y=1;y<=3;y++){win.scrollTo({top:y*230,behavior:'smooth'});cur.style.left=200+Math.random()*700+'px';cur.style.top=150+Math.random()*380+'px';if(!await go2(900))return}
+        win.scrollTo({top:0,behavior:'smooth'});if(!await go2(700))return;
+        const items=[...doc.querySelectorAll('main a[href^="#gry/"], main a[href^="#graj/"], main a[href^="#minecraft/"]')].filter(a=>a.offsetParent);
+        if(items.length){const it=items[Math.random()*items.length|0];const href=it.getAttribute('href');if(!await point(it))return;win.location.hash=href;if(!await go2(900))return;note('Zaglądam do: '+(head()||href));
+          win.scrollTo({top:300,behavior:'smooth'});if(!await go2(1500))return}}
+      done=true;note('Koniec zwiedzania. Niczego nie kupiłem ani nie pobrałem.');label()};
+    d.scrollIntoView({block:'nearest'})}
   const chat=document.createElement('div');chat.className='ckchat';const box=document.createElement('div');box.className='ckmsgs';
   const form=document.createElement('div');form.className='ckin';const ta=document.createElement('textarea');ta.placeholder='Napisz wiadomość… (Enter wysyła, Shift+Enter nowa linia)';const go=document.createElement('button');go.className='bt';go.textContent='Wyślij';form.append(ta,go);chat.append(box,form);w.append(chat);
   const note=document.createElement('p');note.className='cknote';note.textContent='1 token = 100 napisanych znaków, także offline. Chicken AI nie tworzy obrazów ani filmów. Tokeny kupisz w Chicken Shop za monetki wygrane w grach. ';w.append(note);
@@ -245,7 +345,7 @@ CHK.pageAI=function(m){m.innerHTML='';
   function offUI(){offBox.innerHTML='';const d=document.createElement('div');d.className='ckset';
     if(!navigator.gpu){d.innerHTML='<b>Tryb offline niedostępny</b><span style="color:var(--mu);font-size:14px">Rozmowa bez internetu wymaga przeglądarki z WebGPU (np. aktualny Chrome lub Edge).</span>';offBox.append(d);return}
     if(offReady()||usesGemini())return;  /* model juz pobrany: nic nie pokazujemy */
-    d.innerHTML='<b style="font-size:20px">Pobierz ten model</b><span style="color:var(--mu);font-size:14px">Pobierasz go tylko 1 raz (ok. 1,6 GB). Czas zależy od internetu. Potem Chicken AI działa nawet w trybie samolotowym.</span>';
+    d.innerHTML='<b style="font-size:20px">Pobierz ten model</b><span style="color:var(--mu);font-size:14px">Model: '+pick().n+'. Pobierasz go tylko 1 raz; potrzebuje ok. '+pick().gb+' GB pamięci karty graficznej. Czas zależy od internetu. Potem Chicken AI działa nawet w trybie samolotowym.</span>';
     const bt=document.createElement('button');bt.className='bt ckdl';bt.textContent='Pobierz';const bar=document.createElement('div');bar.className='ckbar';bar.hidden=true;const bi=document.createElement('div');bar.append(bi);const tx=document.createElement('span');tx.style.cssText='font-size:13px;color:var(--mu)';
     bt.onclick=async()=>{bt.disabled=true;bar.hidden=false;try{await offEngine(p=>{bi.style.width=Math.round((p.progress||0)*100)+'%';tx.textContent=p.text||''});offUI()}catch(e){bt.disabled=false;tx.textContent=e.message=='NOGPU'?'Brak WebGPU w tej przeglądarce.':'Nie udało się pobrać: '+e.message}};
     /* okienko na srodku; po pobraniu znika, a po 'Pozniej' zostaje maly przycisk */
@@ -263,18 +363,61 @@ CHK.pageAI=function(m){m.innerHTML='';
     sl={el,sp,iv:setInterval(tick,250)};tick()}
   function wake(){clearInterval(sl.iv);localStorage.removeItem('ck_sleep');const el=sl.el;sl.sp.mode='out';sl.sp.k=Math.min(sl.sp.k,3);el.classList.add('wake');el.querySelector('b').textContent='Kurczak się obudził! 🐣';el.querySelector('span:last-child').textContent='Wyspany i gotowy do rozmowy. Możesz pisać dalej.';
     setTimeout(()=>{el.remove();sl=null;busy=false;go.disabled=false;ta.disabled=false;ta.focus()},2600)}
-  hist.forEach(x=>add(x.role,x.text));if(!hist.length)add('model','Cześć! Jestem Chicken AI 🐔 Pogadajmy, zapytaj o cokolwiek. Nie generuję obrazów ani filmów, ale chętnie pomogę z tekstem i kodem.');
+  const btn=(text,cls,on)=>{const b=document.createElement('button');b.className=cls;b.textContent=text;b.onclick=on;return b};
+  function showChat(){box.innerHTML='';const c=current();c.msgs.forEach(x=>add(x.role,x.text));if(!c.msgs.length)add('model','Cześć! Jestem Chicken AI 🐔 Pogadajmy, zapytaj o cokolwiek. Nie generuję obrazów ani filmów, ale chętnie pomogę z tekstem i kodem.');if(sl)box.append(sl.el)}
+  function toolsUI(){bar1.innerHTML='';bar2.innerHTML='';const c=current();bar1.className='ckchips';
+    const open=id=>{curId=id;saveChats();showChat();toolsUI()};
+    bar1.append(btn('＋ Nowy','ckchip new',()=>{newChat();saveChats();showChat();toolsUI()}));
+    chats.forEach(x=>{const chip=document.createElement('span');chip.className='ckchip'+(x.id==c.id?' on':'');const t=btn(x.title,'t',()=>open(x.id));t.title=x.title;chip.append(t);
+      if(x.id==c.id&&x.msgs.length){const del=btn('✕','x',()=>{if(!confirm('Usunąć ten czat?'))return;chats=chats.filter(y=>y.id!=x.id);curId='';current();saveChats();showChat();toolsUI()});del.title='Usuń czat';del.setAttribute('aria-label','Usuń czat');chip.append(del)}
+      bar1.append(chip)});
+    const plans=()=>{closePlay();m.innerHTML='';intro(m,()=>CHK.pageAI(m),2)};
+    if(CHK.isPro()){const seg=document.createElement('span');seg.className='ckseg';[['fast','⚡ Szybki'],['normal','🐣 Zwykły'],['smart','🧠 Mądry']].forEach(([k,n])=>{const b=btn(n,(localStorage.getItem('ck_model')||'normal')==k?'on':'',()=>{localStorage.setItem('ck_model',k);toolsUI();offUI()});b.disabled=codeOn();b.title=MODELS[k].n;seg.append(b)});
+      bar2.append(seg,btn('</> Tryb kodu','ckpill'+(codeOn()?' on':''),()=>{localStorage.setItem('ck_code',codeOn()?'0':'1');toolsUI();offUI()}),btn('👑 Pro do '+new Date(S.pro).toLocaleDateString('pl-PL'),'ckpill gold',plans))}
+    else bar2.append(btn('Plan Free · zobacz Pro 🐔','ckpill gold',plans));
+    if(busy)lock(true)}
+  function lock(v){tools.querySelectorAll('select,button').forEach(e=>e.disabled=v)}
+  CHK.daily();toolsUI();showChat();
   bl();keyUI();offUI();const f=()=>{if(document.body.contains(w))bl()};ls.push(f);
   {const u=+localStorage.getItem('ck_sleep')||0;if(u>Date.now())showSleep(u);else localStorage.removeItem('ck_sleep')}
   async function send(){const text=ta.value.trim();if(!text||busy)return;ta.value='';const ub=add('user',text);
-    if(IMGRE.test(text)){const d=add('model','');d.innerHTML='Ja jestem tylko chatbotem i nie wygeneruję obrazów, zdjęć ani filmów 🐔<br>Do tego służy <a href="'+aiLink()+'"><b>aplikacja Chicken AI</b></a>: jeśli masz kartę graficzną NVIDIA z co najmniej 6 GB pamięci, wygeneruje je lokalnie na Twoim komputerze. Tutaj nic za to nie płacisz.';hist.push({role:'user',text},{role:'model',text:'(odesłano do aplikacji Chicken AI)'});sessionStorage.setItem('ck_chat',JSON.stringify(hist.slice(-30)));return}
+    const cmd=command(text);
+    if(cmd){const d=add('model','');
+      if(!CHK.isPro()){d.textContent='Granie i pomaganie na stronie to funkcja Planu Pro 🐔';return}
+      if(cmd.browse!=null){browse(cmd.browse);d.textContent='Idę myszkować po stronie 🐔 Podgląd i dziennik są nad czatem.'}
+      else if(cmd.play){d.textContent=play(cmd.play,cmd.color)?'Gram w: '+cmd.name+' 🐔 Podgląd jest nad czatem.':'Nie mogę teraz uruchomić tej gry.';if(!/Kurza Liga/.test(cmd.name)&&cmd.color)d.textContent+=' (kolor wybiera się tylko w Kurzej Lidze)'}
+      else{d.textContent=cmd.text;if(cmd.ok){const y=document.createElement('button');y.className='bt';y.textContent='Tak, kup';y.style.marginTop='6px';y.onclick=()=>{y.remove();add('model',cmd.ok()?'Kupione ✓':'Nie udało się kupić.')};d.append(document.createElement('br'),y)}if(cmd.go)location.hash=cmd.go}
+      return}
+    if(IMGRE.test(text)){const d=add('model','');d.innerHTML='Ja jestem tylko chatbotem i nie wygeneruję obrazów, zdjęć ani filmów 🐔<br>Do tego służy <a href="'+aiLink()+'"><b>aplikacja Chicken AI</b></a>: jeśli masz kartę graficzną NVIDIA z co najmniej 6 GB pamięci, wygeneruje je lokalnie na Twoim komputerze. Tutaj nic za to nie płacisz.';record(current(),text,'(odesłano do aplikacji Chicken AI)');toolsUI();return}
     const len=text.length;if(S.t<Math.max(1,CHK.cost(len))){ub.remove();ta.value=text;add('model','').innerHTML='Masz za mało tokenów 😢 Zagraj w gry, żeby zdobyć monetki, i wymień je na tokeny w <a href="#sklep"><b>Chicken Shop</b></a>.';return}
-    busy=true;go.disabled=true;const wait=add('model','');wait.innerHTML='<div class="ckthink"><img src="img/ck/chicken-ai.png" alt=""><span class="l">Chicken AI myśli</span><i></i><i></i><i></i></div>';box.scrollTop=box.scrollHeight;
-    try{const msgs=[...hist.slice(-12),{role:'user',text}];const r=await ask(msgs,p=>{const v=p.progress||0;(wait.querySelector('.l')||wait).textContent=v<1?'Budzę kurczaka… '+Math.round(v*100)+'%':'Chicken AI myśli'});const out=r.text;
+    busy=true;go.disabled=true;lock(true);const cur=current(),wait=add('model','');wait.innerHTML='<div class="ckthink"><img src="img/ck/chicken-ai.png" alt=""><span class="l">Chicken AI myśli</span><i></i><i></i><i></i></div>';box.scrollTop=box.scrollHeight;
+    const ty=typer(wait,box);
+    try{const msgs=recent([...cur.msgs,{role:'user',text}]);const r=await ask(msgs,p=>{const v=p.progress||0;(wait.querySelector('.l')||wait).textContent=v<1?'Budzę kurczaka… '+Math.round(v*100)+'%':'Chicken AI myśli'},t=>ty.push(t));const out=r.text||'(brak odpowiedzi)';
       CHK.pay(len);
-      wait.innerHTML=md(out)+(r.offline?'<div style="font-size:12px;opacity:.6;margin-top:6px">WEBLLM · na Twoim komputerze</div>':'');hist.push({role:'user',text},{role:'model',text:out});sessionStorage.setItem('ck_chat',JSON.stringify(hist.slice(-30)))}
-    catch(e){if(e.message=='LIMIT'){wait.remove();ub.remove();ta.value=text;const u=Date.now()+e.wait*1000;localStorage.setItem('ck_sleep',u);busy=false;showSleep(u);box.scrollTop=box.scrollHeight;return}
+      record(cur,text,out);
+      await ty.finish(out);wait.innerHTML=md(out)+(r.offline?'<div style="font-size:12px;opacity:.6;margin-top:6px">WEBLLM · na Twoim komputerze</div>':'')}
+    catch(e){ty.stop();if(e.message=='LIMIT'){wait.remove();ub.remove();ta.value=text;const u=Date.now()+e.wait*1000;localStorage.setItem('ck_sleep',u);busy=false;lock(false);showSleep(u);box.scrollTop=box.scrollHeight;return}
       wait.innerHTML=e.message=='OFFNOMODEL'?'Najpierw kliknij „Pobierz model” u góry.':e.message=='NONET'?'Brak połączenia z internetem. Pobierz model (u góry), żeby rozmawiać bez sieci.':e.message=='NOGPU'?'Ta przeglądarka nie obsługuje WEBLLM (brak WebGPU).':'Nie udało się: '+esc(e.message)+' (token nie został pobrany).'}
-    busy=false;go.disabled=false;box.scrollTop=box.scrollHeight;ta.focus()}
+    busy=false;go.disabled=false;toolsUI();box.scrollTop=box.scrollHeight;ta.focus()}
   go.onclick=send;ta.onkeydown=e=>{if(e.key=='Enter'&&!e.shiftKey){e.preventDefault();send()}}};
+/* ---------- Pro: kurczak-agent na czacie ---------- */
+const closePlay=()=>{const d=document.getElementById('ckplay');if(d)d.remove();document.body.classList.remove('ckbig')};
+addEventListener('hashchange',closePlay);
+/* proste polecenia rozpoznawane bez modelu: otwieranie stron, saldo, zakupy (zawsze z potwierdzeniem) */
+const PAGES=[[/walnij|m[łl]ot(ek|kiem)/,'#graj/lis','Walnij lisa'],[/strzel|proc[ęey]/,'#graj/proca','Kurczak strzelec'],[/uciecz/,'#graj/ucieczka','Ucieczka przed lisem'],[/lig[aęią]|kurz[aąe]j? lig/,'#graj/liga','Kurza Liga'],
+  [/ziaren|w[ęe][żz]/,'#graj/waz','Ziarenko po ziarenku'],[/kurnik|obron/,'#graj/kurnik','Obrona kurnika'],[/football|futbol|pi[łl]k[ęea]/,'#graj/football','Chicken Football'],[/ping/,'#graj/pingpong','Chicken Ping Pong'],
+  [/sklep|shop/,'#sklep','Chicken Shop'],[/czat|chicken ai/,'#ai','Chicken AI'],[/minecraft|\bmody?\b/,'#minecraft','Minecraft'],[/pisani/,'#pisanie','Pisanie'],[/g[łl][óo]wn/,'#home','stronę główną'],[/\bgry\b/,'#graj','gry']];
+const COLORS=[[/zielon/,'#6BBF59'],[/niebiesk/,'#4FA3E0'],[/czerwon/,'#E5534B'],[/[żz][óo][łl]t/,'#F5C518'],[/fiolet/,'#8C6BFF'],[/r[óo][żz]ow/,'#ff8fb1'],[/pomara/,'#ff9f1c'],[/turkus/,'#2ec4b6'],[/bia[łl]/,'#ffffff'],[/czarn/,'#555555'],[/br[ąa]zow/,'#a0522d'],[/srebrn/,'#c0c0c0'],[/z[łl]ot(ymi|e|y)\b/,'#ffd700']];
+function command(text){const t=text.toLowerCase().replace(/[.!?]+$/,'').replace(/^(prosz[ęe],? |hej,? )+/,'');if(t.length>60)return null;
+  if(/^(po)?(myszkuj|zwiedzaj|zwied[źz]|rozejrzyj si[ęe]|przejrzyj stron|obejrzyj stron)/.test(t)){const pg=PAGES.find(x=>x[0].test(t)&&!x[1].startsWith('#graj/')&&x[1]!='#ai');return{browse:pg?pg[1].slice(1):''}}
+  if(/^(zagraj|zagrajmy|graj|pograj)(\s|$)/.test(t)){const pg=PAGES.find(x=>x[1].startsWith('#graj/')&&x[0].test(t));if(pg){const col=COLORS.find(x=>x[0].test(t));return{play:pg[1].slice(6),name:pg[2],color:col&&col[1]}}}
+  if(/^(ile (mam )?(monet|token)|(poka[żz] )?saldo)/.test(t))return{text:'Masz '+S.c+' monetek i '+S.t+' tokenów.'};
+  if(/^(kup|chc[ęe] kupi[ćc])\b/.test(t)){
+    if(/token/.test(t)){const n=+((/\d+/.exec(t)||[1])[0]),pk=PACKS.find(x=>x[0]==n);if(!pk)return{text:'Tokeny są w paczkach po '+PACKS.map(x=>x[0]).join(', ')+'.'};
+      return S.c<pk[1]?{text:'Potrzeba '+pk[1]+' monetek, a masz '+S.c+'.'}:{text:'Kupić tokeny: '+n+' za '+pk[1]+' monetek?',ok:()=>CHK.buyTokens(pk[0],pk[1])}}
+    const it=ITEMS.find(i=>t.includes(i.n.toLowerCase().replace(/ ★2/,'')));
+    if(!it)return{text:'Nie wiem, co kupić. Napisz np. „kup 5 tokenów” albo „kup złoty młotek”.'};
+    return S.c<it.p?{text:'Potrzeba '+it.p+' monetek, a masz '+S.c+'.'}:{text:'Kupić „'+it.n+'” za '+it.p+' monetek?',ok:()=>CHK.buy(it.id)}}
+  if(/^(otw[óo]rz|w[łl][ąa]cz|uruchom|przejd[źz]|id[źz]|poka[żz]|chc[ęe] (za)?gra[ćc])(\s|$)/.test(t)){const pg=PAGES.find(x=>x[0].test(t));if(pg)return{text:'Otwieram: '+pg[2]+' 🐔',go:pg[1]}}
+  return null}
 })();
