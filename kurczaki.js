@@ -290,7 +290,9 @@ function siteInfo(){let dl='';try{dl=D.c.gry.map(g=>g.name).filter(Boolean).slic
 /* gdy slowa nie pasuja do prostych polecen, model sam rozpoznaje zamiar i odpowiada znacznikiem, ktory uruchamia bota */
 const SYSACT='\n\nSTEROWANIE BOTEM. Umiesz naprawdę grać i pisać na stronie. Gdy użytkownik chce, żebyś coś ZROBIŁ, odpowiedz WYŁĄCZNIE jednym znacznikiem, bez innych słów:\n[GRA:id] - zagraj; id to jedno z: lis (walenie lisów), proca (strzelanie jajkami do wron), ucieczka (uciekanie przed lisem), liga (piłka Kurza Liga), waz (zbieranie ziarenek), kurnik (obrona kurnika), football, pingpong.\n[NAPISZ:treść] - napisz tę treść do Chicken AI na swojej stronie.\n[ZWIEDZAJ] - pochodź po stronie.\nPrzykłady: „załatw te ptaszyska” -> [GRA:proca]. „poodbijaj jajko” -> [GRA:pingpong]. „przywitaj się z drugim kurczakiem” -> [NAPISZ:Cześć!]. Na zwykłe pytania (np. „jak grać w ping ponga?”) odpowiadaj normalnie, bez znaczników.';
 const ACT=/\[(GRA|NAPISZ|ZWIEDZAJ)\s*(?::\s*([^\]]{1,300}))?\]/i;
-const sysNow=()=>SYS+siteInfo()+(CHK.isPro()&&!BOTPAGE?SYSACT:'')+(codeOn()?SYSCODE:'');
+/* maly model potrafil odpalic gre w odpowiedzi na zwykle pytanie: sterowanie dostaje tylko, gdy wiadomosc o cos prosi */
+const WANTS=/(^|\s)(z?agraj|graj|pograj|zagra[ćc]|zagrasz|pobaw|rozegraj|poodbij|odbij|strzel|zestrzel|post?rzelaj|za[łl]atw|pokonaj|wygraj|walnij|obro[ńn]|uciekaj|uciekaj|pozbieraj|zbieraj|napisz do|przywitaj|wy[śs]lij|zwied[źz]|zwiedzaj|myszkuj|rozejrzyj|pochod[źz])/i;
+const sysNow=act=>SYS+siteInfo()+(act&&CHK.isPro()&&!BOTPAGE?SYSACT:'')+(codeOn()?SYSCODE:'');
 function recent(all){const c=conf(),out=[];let n=0;for(let i=all.length-1;i>=0&&out.length<c.hist;i--){n+=all[i].text.length;if(out.length&&n>c.chars)break;out.unshift(all[i])}
   while(out.length>1&&out[0].role!='user')out.shift();return out}
 const have=()=>{let a=[];try{a=JSON.parse(localStorage.getItem('ck_models'))||[]}catch(e){}const o=localStorage.getItem('ck_off');if(o)a.push(o);return a};
@@ -441,7 +443,7 @@ CHK.pageAI=function(m){m.innerHTML='';
       if(pg&&/^(wejd[źz]|otw[óo]rz|przejd[źz]|id[źz]|poka[żz]|w[łl][ąa]cz)/.test(t)){halt();ctl=null;if(pg[1].startsWith('#graj/'))seen=pg[1].slice(6);fr.contentWindow.location.hash=pg[1];return'Otwieram: '+pg[2]}
       if(/(z?agra|graj)/.test(t))return'W którą grę? Mam: '+GAMES.map(g=>g[1]).join(', ')+'.';
       if(S.t<Math.max(1,CHK.cost(text.length)))return'Nie masz tylu tokenów.';
-      try{const r=await ask([{role:'user',text}]);CHK.pay(text.length);const act=ACT.exec(r.text||'');
+      try{const r=await ask([{role:'user',text}],null,null,sysNow(WANTS.test(text)));CHK.pay(text.length);const act=WANTS.test(text)&&ACT.exec(r.text||'');
         if(!act)return r.text||'(brak odpowiedzi)';const kind=act[1].toUpperCase(),arg=(act[2]||'').trim();
         if(kind=='GRA')return playHere(arg.toLowerCase())?'Gram!':'Nie wiem, w którą grę mam zagrać.';
         if(kind=='ZWIEDZAJ'){setTimeout(()=>browse(''),600);return'Idę myszkować.'}
@@ -557,8 +559,9 @@ CHK.pageAI=function(m){m.innerHTML='';
     const len=text.length;if(S.t<Math.max(1,CHK.cost(len))){ub.remove();ta.value=text;add('model','').innerHTML='Masz za mało tokenów 😢 Zagraj w gry, żeby zdobyć monetki, i wymień je na tokeny w <a href="#sklep"><b>Chicken Shop</b></a>.';return}
     busy=true;go.disabled=true;lock(true);const cur=current(),wait=add('model','');wait.innerHTML='<div class="ckthink"><img src="img/ck/chicken-ai.png" alt=""><span class="l">Chicken AI myśli</span><i></i><i></i><i></i></div>';box.scrollTop=box.scrollHeight;
     const ty=typer(wait,box);
-    try{const msgs=recent([...cur.msgs,{role:'user',text}]);const r=await ask(msgs,p=>{const v=p.progress||0;(wait.querySelector('.l')||wait).textContent=v<1?'Budzę kurczaka… '+Math.round(v*100)+'%':'Chicken AI myśli'},t=>{if(!/^\s*\[/.test(t))ty.push(t)});let out=r.text||'(brak odpowiedzi)';
-      const act=CHK.isPro()&&!BOTPAGE&&ACT.exec(out);if(act){ty.stop();out=run(act[1].toUpperCase(),(act[2]||'').trim(),text)}
+    try{const msgs=recent([...cur.msgs,{role:'user',text}]);const r=await ask(msgs,p=>{const v=p.progress||0;(wait.querySelector('.l')||wait).textContent=v<1?'Budzę kurczaka… '+Math.round(v*100)+'%':'Chicken AI myśli'},t=>{if(!/^\s*\[/.test(t))ty.push(t)},sysNow(WANTS.test(text)));let out=r.text||'(brak odpowiedzi)';
+      const act=CHK.isPro()&&!BOTPAGE&&WANTS.test(text)&&ACT.exec(out);if(act){ty.stop();out=run(act[1].toUpperCase(),(act[2]||'').trim(),text)}
+      else if(ACT.test(out))out=out.replace(ACT,'').trim()||'Nie zrozumiałem. Możesz zapytać inaczej?';
       CHK.pay(len);
       record(cur,text,out);
       await ty.finish(out);wait.innerHTML=md(out)+(r.offline?'<div style="font-size:12px;opacity:.6;margin-top:6px">WEBLLM · na Twoim komputerze</div>':'')}
