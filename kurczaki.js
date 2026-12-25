@@ -297,10 +297,13 @@ const sysNow=act=>SYS+siteInfo()+(act&&CHK.isPro()&&!BOTPAGE?SYSACT:'')+(codeOn(
 function recent(all){const c=conf(),out=[];let n=0;for(let i=all.length-1;i>=0&&out.length<c.hist;i--){n+=all[i].text.length;if(out.length&&n>c.chars)break;out.unshift(all[i])}
   while(out.length>1&&out[0].role!='user')out.shift();return out}
 const have=()=>{let a=[];try{a=JSON.parse(localStorage.getItem('ck_models'))||[]}catch(e){}const o=localStorage.getItem('ck_off');if(o)a.push(o);return a};
+/* na wielu telefonach navigator.gpu istnieje, ale nie ma zgodnej karty: dopiero adapter mowi prawde */
+const gpuOk=async()=>{try{return!!(navigator.gpu&&await navigator.gpu.requestAdapter())}catch(e){return false}};
+const NOGPUTXT='Chicken AI nie działa jeszcze na tym urządzeniu: ta przeglądarka nie daje dostępu do zgodnej karty graficznej (WebGPU). Spróbuj na komputerze w aktualnym Chrome lub Edge.';
 let OFF=null,OFFKEY='';const offReady=()=>have().includes(pick().id);
 /* jedno wczytywanie naraz: budzenie w tle i wyslana wiadomosc czekaja na to samo */
 let LOAD=null;const waking=new Set();
-async function offEngine(onp){const m=pick(),c=conf(),key=m.id+'|'+c.ctx;if(OFF&&OFFKEY==key)return OFF;if(!navigator.gpu)throw new Error('NOGPU');
+async function offEngine(onp){const m=pick(),c=conf(),key=m.id+'|'+c.ctx;if(OFF&&OFFKEY==key)return OFF;if(!await gpuOk())throw new Error('NOGPU');
   if(onp)waking.add(onp);
   try{if(LOAD&&LOAD.key!=key){try{await LOAD.p}catch(e){}return await offEngine(onp)}
     if(!LOAD){const job={key};LOAD=job;job.p=(async()=>{const wl=await import(OFFLIB);
@@ -350,7 +353,7 @@ async function ask(msgs,onp,ont,sys){
   if(usesGemini()&&navigator.onLine!==false){
     try{return{text:await askOnline(msgs,sys)}}
     catch(e){if(e.message=='LIMIT'||!offReady()){if(e instanceof TypeError)throw new Error('NONET');throw e}}}
-  if(!offReady())throw new Error('OFFNOMODEL')
+  if(!offReady())throw new Error(await gpuOk()?'OFFNOMODEL':'NOGPU');
   return{text:await askOffline(msgs,onp,ont,sys),offline:true}}
 if(!BOTPAGE)window.kurczakAsk=ask;
 function intro(m,done,first){document.body.classList.remove('ckfs');let k=first||0;const w=document.createElement('div');w.className='ckw ckint';m.append(w)
@@ -502,11 +505,14 @@ CHK.pageAI=function(m){m.innerHTML='';
   function add(role,text){const d=document.createElement('div');d.className='ckm '+(role=='user'?'u':'a');d.innerHTML=role=='user'?esc(text).replace(/\n/g,'<br>'):md(text);box.append(d);box.scrollTop=box.scrollHeight;return d}
   /* tryb offline: pobranie modelu raz (przy internecie), potem dziala bez sieci */
   function offUI(){wakeUp();offBox.innerHTML='';if(BOTPAGE)return;const d=document.createElement('div');d.className='ckset';
-    if(!navigator.gpu){d.innerHTML='<b>Tryb offline niedostępny</b><span style="color:var(--mu);font-size:14px">Rozmowa bez internetu wymaga przeglądarki z WebGPU (np. aktualny Chrome lub Edge).</span>';offBox.append(d);return}
-    if(offReady()||usesGemini())return;  /* model juz pobrany: nic nie pokazujemy */
+    const none=()=>{offBox.innerHTML='';d.innerHTML='<b>Czat niedostępny na tym urządzeniu</b><span style="color:var(--mu);font-size:14px">'+NOGPUTXT+'</span>';offBox.append(d)};
+    if(usesGemini())return;  /* czat online nie potrzebuje karty graficznej */
+    gpuOk().then(ok=>{if(!ok&&(!d.childNodes.length||d.isConnected))none()});
+    if(!navigator.gpu)return;
+    if(offReady())return;  /* model juz pobrany: nic nie pokazujemy */
     d.innerHTML='<b style="font-size:20px">Pobierz ten model</b><span style="color:var(--mu);font-size:14px">Model: '+pick().n+'. Pobierasz go tylko 1 raz; potrzebuje ok. '+pick().gb+' GB pamięci karty graficznej. Czas zależy od internetu. Potem Chicken AI działa nawet w trybie samolotowym.</span>';
     const bt=document.createElement('button');bt.className='bt ckdl';bt.textContent='Pobierz';const bar=document.createElement('div');bar.className='ckbar';bar.hidden=true;const bi=document.createElement('div');bar.append(bi);const tx=document.createElement('span');tx.style.cssText='font-size:13px;color:var(--mu)';
-    bt.onclick=async()=>{bt.disabled=true;bar.hidden=false;try{await offEngine(p=>{bi.style.width=Math.round((p.progress||0)*100)+'%';tx.textContent=p.text||''});offUI()}catch(e){bt.disabled=false;tx.textContent=e.message=='NOGPU'?'Brak WebGPU w tej przeglądarce.':'Nie udało się pobrać: '+e.message}};
+    bt.onclick=async()=>{bt.disabled=true;bar.hidden=false;try{await offEngine(p=>{bi.style.width=Math.round((p.progress||0)*100)+'%';tx.textContent=p.text||''});offUI()}catch(e){bt.disabled=false;tx.textContent=e.message=='NOGPU'?NOGPUTXT:'Nie udało się pobrać: '+e.message}};
     /* okienko na srodku; po pobraniu znika, a po 'Pozniej' zostaje maly przycisk */
     const ov=document.createElement('div');ov.className='ckov';const later=document.createElement('button');later.className='bt w';later.textContent='Później';
     const open=document.createElement('button');open.className='bt';open.textContent='Pobierz model';open.style.marginBottom='10px';open.hidden=true;open.onclick=()=>{ov.hidden=false;open.hidden=true};
@@ -574,7 +580,7 @@ CHK.pageAI=function(m){m.innerHTML='';
       record(cur,text,out);
       await ty.finish(out);wait.innerHTML=md(out)+(r.offline?'<div style="font-size:12px;opacity:.6;margin-top:6px">WEBLLM · na Twoim komputerze</div>':'')}
     catch(e){ty.stop();if(e.message=='LIMIT'){wait.remove();ub.remove();ta.value=text;const u=Date.now()+e.wait*1000;localStorage.setItem('ck_sleep',u);busy=false;lock(false);showSleep(u);box.scrollTop=box.scrollHeight;return}
-      wait.innerHTML=e.message=='OFFNOMODEL'?'Najpierw kliknij „Pobierz model” u góry.':e.message=='NONET'?'Brak połączenia z internetem. Pobierz model (u góry), żeby rozmawiać bez sieci.':e.message=='NOGPU'?'Ta przeglądarka nie obsługuje WEBLLM (brak WebGPU).':'Nie udało się: '+esc(e.message)+' (token nie został pobrany).'}
+      wait.innerHTML=e.message=='OFFNOMODEL'?'Najpierw kliknij „Pobierz model” u góry.':e.message=='NONET'?'Brak połączenia z internetem. Pobierz model (u góry), żeby rozmawiać bez sieci.':e.message=='NOGPU'?NOGPUTXT:'Nie udało się: '+esc(e.message)+' (token nie został pobrany).'}
     busy=false;go.disabled=false;toolsUI();box.scrollTop=box.scrollHeight;ta.focus()}
   go.onclick=send;ta.onkeydown=e=>{if(e.key=='Enter'&&!e.shiftKey){e.preventDefault();send()}}};
 /* ---------- Pro: kurczak-agent na czacie ---------- */
