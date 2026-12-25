@@ -217,7 +217,7 @@ body:has(#lk:not([hidden])) #ckp{margin-right:72px}
 .ckchip:hover{border-color:var(--acc)}.ckchip button{border:0;background:none;color:inherit;font:inherit;cursor:pointer}.ckchip .t{padding:8px 14px;max-width:180px;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
 .ckchip.on{background:var(--acc);border-color:var(--acc);color:#fff}.ckchip .x{margin-right:5px;width:24px;height:24px;border-radius:50%;background:#fff3;font-size:11px;padding:0}.ckchip .x:hover{background:#fff6}
 .ckchip.new{border-style:dashed;border-color:var(--acc);color:var(--acc);padding:8px 14px;cursor:pointer}.ckchips [disabled],.ckbarrow .ckpill[disabled],.ckseg button[disabled]{opacity:.45;cursor:default}
-.ckseg{display:inline-flex;gap:3px;padding:3px;background:var(--card);border:1.5px solid var(--ln);border-radius:999px}.ckseg button{border:0;background:none;color:var(--tx);font:700 13px var(--F);padding:6px 12px;border-radius:999px;cursor:pointer}.ckseg button.on{background:var(--acc);color:#fff}
+.ckseg{display:inline-flex;flex-wrap:wrap;justify-content:center;max-width:100%;gap:3px;padding:3px;background:var(--card);border:1.5px solid var(--ln);border-radius:999px}.ckseg button{border:0;background:none;color:var(--tx);font:700 13px var(--F);padding:6px 12px;border-radius:999px;cursor:pointer}.ckseg button.on{background:var(--acc);color:#fff}
 .ckpill{border:1.5px solid var(--ln);background:var(--card);color:var(--tx);border-radius:999px;font:700 13px var(--F);padding:9px 14px;cursor:pointer}.ckpill.on{background:var(--acc);border-color:var(--acc);color:#fff}.ckpill.gold{border-color:#f6c21a;background:#f6c21a22}
 body.ckbig main{z-index:1000}.ckplay .stage.web{max-width:760px;overflow:hidden;border:3px solid #2b2118;border-radius:12px;background:#fff}.stage.web iframe{width:1100px;height:690px;border:0;transform-origin:0 0;display:block}
 .ckplay.big .stage.web{width:min(96vw,calc((100vh - 220px)*1.594))}.cklog{max-width:760px;width:100%;margin:8px auto 0;max-height:110px;overflow-y:auto;font:12px/1.6 Consolas,monospace;color:var(--mu);white-space:pre-wrap;flex:none}
@@ -284,10 +284,18 @@ const lim=()=>{const e=new Error('LIMIT');e.wait=90;return e};
 /* modele: Free ma tylko zwykly; Pro wybiera szybki / zwykly / madry albo tryb kodu. gb = potrzebna pamiec karty */
 const MODELS={fast:{id:'Qwen2.5-0.5B-Instruct-q4f16_1-MLC',n:'Szybki (słabszy)',gb:'0,9'},normal:{id:OFFMODEL,n:'Zwykły',gb:'1,6'},
   smart:{id:'Qwen2.5-3B-Instruct-q4f16_1-MLC',n:'Mądry (wolniejszy)',gb:'2,5'},code:{id:'Qwen2.5-Coder-3B-Instruct-q4f16_1-MLC',n:'Kod',gb:'2,5'}};
-const codeOn=()=>CHK.isPro()&&localStorage.getItem('ck_code')=='1';
-const pick=()=>!CHK.isPro()?MODELS.normal:codeOn()?MODELS.code:MODELS[localStorage.getItem('ck_model')]||MODELS.normal;
+/* Mobilny: maly model na procesorze (wllama), dziala bez karty graficznej. Wersje biblioteki sa przypiete. */
+const WLLAMA='https://cdn.jsdelivr.net/npm/@wllama/wllama@4.1.0/esm/';
+MODELS.mobile={id:'mobile-qwen2.5-0.5b',n:'Mobilny',mb:400,url:'https://huggingface.co/bartowski/Qwen2.5-0.5B-Instruct-GGUF/resolve/main/Qwen2.5-0.5B-Instruct-Q4_K_M.gguf'};
+/* NOCARD: urzadzenie bez zgodnej karty; ustawia gpuOk() */
+let NOCARD=!navigator.gpu;
+const codeOn=()=>CHK.isPro()&&localStorage.getItem('ck_code')=='1'&&!NOCARD;
+const pick=()=>NOCARD?MODELS.mobile:!CHK.isPro()?MODELS.normal:codeOn()?MODELS.code:MODELS[localStorage.getItem('ck_model')]||MODELS.normal;
+const isMob=()=>pick()===MODELS.mobile;
+/* krotka wiedza dla Mobilnego: dlugi opis strony procesor telefonu czytalby minutami */
+const SYSMOB='Jesteś Chicken AI, wesołym chatbotem strony Chicken Studio. Odpowiadaj po polsku, krótko i prosto. Na stronie są gry, minigry, Minecraft, nauka pisania i Chicken Shop.';
 /* ctx = okno modelu, hist = ile wpisow, chars = limit znakow historii (zeby zmiescila sie w oknie), max = dlugosc odpowiedzi */
-const conf=()=>CHK.isPro()?{ctx:8192,hist:30,chars:13000,max:1400}:{ctx:4096,hist:12,chars:4000,max:700};
+const conf=()=>isMob()?{ctx:2048,hist:6,chars:1500,max:CHK.isPro()?300:200}:CHK.isPro()?{ctx:8192,hist:30,chars:13000,max:1400}:{ctx:4096,hist:12,chars:4000,max:700};
 const SYSCODE=' Tryb kodu: jesteś teraz asystentem programisty. Podawaj działający kod w blokach ``` z nazwą języka, a wyjaśnienia krótko.';
 /* wiedza o stronie, budowana z tych samych stalych co sklep, zeby liczby sie nie rozjechaly */
 function siteInfo(){let dl='';try{dl=D.c.gry.map(g=>g.name).filter(Boolean).slice(0,12).join(', ')}catch(e){}
@@ -312,22 +320,26 @@ function recent(all){const c=conf(),out=[];let n=0;for(let i=all.length-1;i>=0&&
   while(out.length>1&&out[0].role!='user')out.shift();return out}
 const have=()=>{let a=[];try{a=JSON.parse(localStorage.getItem('ck_models'))||[]}catch(e){}const o=localStorage.getItem('ck_off');if(o)a.push(o);return a};
 /* na wielu telefonach navigator.gpu istnieje, ale nie ma zgodnej karty: dopiero adapter mowi prawde */
-const gpuOk=async()=>{try{return!!(navigator.gpu&&await navigator.gpu.requestAdapter())}catch(e){return false}};
-const NOGPUTXT='Chicken AI nie działa jeszcze na tym urządzeniu: ta przeglądarka nie daje dostępu do zgodnej karty graficznej (WebGPU). Spróbuj na komputerze w aktualnym Chrome lub Edge.';
+const gpuOk=async()=>{let ok=false;try{const a=navigator.gpu&&await navigator.gpu.requestAdapter();ok=!!a&&a.features.has('shader-f16')}catch(e){}NOCARD=!ok;return ok};
 let OFF=null,OFFKEY='';const offReady=()=>have().includes(pick().id);
 /* jedno wczytywanie naraz: budzenie w tle i wyslana wiadomosc czekaja na to samo */
 let LOAD=null;const waking=new Set();
-async function offEngine(onp){const m=pick(),c=conf(),key=m.id+'|'+c.ctx;if(OFF&&OFFKEY==key)return OFF;if(!await gpuOk())throw new Error('NOGPU');
+/* silnik Mobilnego z takim samym interfejsem jak WebLLM */
+async function mobileEngine(m,ctx,onp){const{Wllama}=await import(WLLAMA+'index.js'),w=new Wllama({default:WLLAMA+'wasm/wllama.wasm'});
+  try{await w.loadModelFromUrl(m.url,{n_ctx:ctx,n_gpu_layers:0,useCache:true,progressCallback:({loaded,total})=>onp({progress:total?loaded/total:0,text:'Pobrano '+Math.round(loaded/1048576)+' MB'})})}
+  catch(e){try{await w.exit()}catch(x){}throw e}
+  return{chat:{completions:{create:o=>w.createChatCompletion(o)}},unload:()=>w.exit()}}
+async function offEngine(onp){await gpuOk();const m=pick(),c=conf(),key=m.id+'|'+c.ctx;if(OFF&&OFFKEY==key)return OFF;
   if(onp)waking.add(onp);
   try{if(LOAD&&LOAD.key!=key){try{await LOAD.p}catch(e){}return await offEngine(onp)}
-    if(!LOAD){const job={key};LOAD=job;job.p=(async()=>{const wl=await import(OFFLIB);
+    if(!LOAD){const job={key};LOAD=job;job.p=(async()=>{const report=p=>waking.forEach(f=>f(p));
         if(OFF){try{await OFF.unload()}catch(e){}OFF=null}
-        OFF=await wl.CreateMLCEngine(m.id,{initProgressCallback:p=>waking.forEach(f=>f(p))},{context_window_size:c.ctx});OFFKEY=key;
+        OFF=m.url?await mobileEngine(m,c.ctx,report):await(await import(OFFLIB)).CreateMLCEngine(m.id,{initProgressCallback:report},{context_window_size:c.ctx});OFFKEY=key;
         const a=have();if(!a.includes(m.id))a.push(m.id);localStorage.setItem('ck_models',JSON.stringify([...new Set(a)]));return OFF})().finally(()=>{if(LOAD===job)LOAD=null})}
     return await LOAD.p}
   finally{if(onp)waking.delete(onp)}}
 async function askOffline(msgs,onp,ont,sys){const e=await offEngine(onp);if(onp)onp({progress:1});
-  const r=await e.chat.completions.create({messages:[{role:'system',content:sys||sysNow()},...msgs.map(x=>({role:x.role=='user'?'user':'assistant',content:x.text}))],temperature:codeOn()?.3:.7,max_tokens:conf().max,stream:true});
+  const r=await e.chat.completions.create({messages:[{role:'system',content:isMob()?SYSMOB:sys||sysNow()},...msgs.map(x=>({role:x.role=='user'?'user':'assistant',content:x.text}))],temperature:codeOn()?.3:.7,max_tokens:conf().max,stream:true});
   let t='';for await(const c of r){t+=((c.choices[0]||{}).delta||{}).content||'';if(ont)ont(t)}
   return t}
 /* plynne pisanie: cale slowa wylaniaja sie jedno po drugim; kod pojawia sie bez animacji */
@@ -367,7 +379,7 @@ async function ask(msgs,onp,ont,sys){
   if(usesGemini()&&navigator.onLine!==false){
     try{return{text:await askOnline(msgs,sys)}}
     catch(e){if(e.message=='LIMIT'||!offReady()){if(e instanceof TypeError)throw new Error('NONET');throw e}}}
-  if(!offReady())throw new Error(await gpuOk()?'OFFNOMODEL':'NOGPU');
+  await gpuOk();if(!offReady())throw new Error('OFFNOMODEL');
   return{text:await askOffline(msgs,onp,ont,sys),offline:true}}
 if(!BOTPAGE)window.kurczakAsk=ask;
 function intro(m,done,first){document.body.classList.remove('ckfs');let k=first||0;const w=document.createElement('div');w.className='ckw ckint';m.append(w)
@@ -384,7 +396,7 @@ function intro(m,done,first){document.body.classList.remove('ckfs');let k=first|
       card('Plan Free',['model Zwykły na Twoim komputerze (WEBLLM)','zapisane czaty','krótsza pamięć rozmowy','brak codziennych tokenów','model potrzebuje ok. 1,6 GB pamięci'],[[CHK.isPro()?'Zostań przy czacie':'Wybierz Free',()=>go(CHK.isPro()?'pro':'free')]]);
       const buy=k=>[PRO[k].price.toLocaleString('pl-PL')+' monetek / '+PRO[k].n,S.c>=PRO[k].price?()=>{if(CHK.buyPro(k))go('pro')}:null];
       card('Plan Pro 🐔',['wszystko z Free','kurczak gra w gry (możesz przejąć sterowanie)','kurczak myszkuje po stronie z podglądem i dziennikiem','pomaga na stronie: otwiera, liczy monety, kupuje za Twoją zgodą','tryb kodu','model do wyboru: szybszy albo mądrzejszy','dłuższa pamięć i dłuższe odpowiedzi',DAILY+' tokenów codziennie'],[buy('m'),buy('y')],
-        CHK.isPro()?'Masz Pro do '+new Date(S.pro).toLocaleDateString('pl-PL'):'Masz '+S.c+' monetek. Pro potrzebuje mocniejszej karty graficznej.')}
+        CHK.isPro()?'Masz Pro do '+new Date(S.pro).toLocaleDateString('pl-PL'):'Masz '+S.c+' monetek. Bez mocnej karty graficznej działa model Mobilny.')}
     const nav=el('div','cknav');if(k>0){const b=el('button','ckarr','←');b.title='Wstecz';b.onclick=()=>{k--;draw()};nav.append(b)}
     for(let i=0;i<3;i++)nav.append(el('i',i==k?'on':''))
     if(k<2){const b=el('button','ckarr','→');b.title='Dalej';b.onclick=()=>{k++;draw()};nav.append(b)}w.append(nav)}
@@ -405,7 +417,7 @@ CHK.pageAI=function(m){m.innerHTML='';
   const offBox=document.createElement('div');offBox.className='ckoff';hd.insertBefore(offBox,bal);
   /* budzenie w tle: pobrany juz model wczytuje sie od razu po wejsciu, mozna w tym czasie pisac */
   const wk=document.createElement('span');wk.className='ckwk';wk.style.cssText='font-size:13px;color:var(--mu)';hd.insertBefore(wk,bal);
-  function wakeUp(){if(!navigator.gpu||!offReady()||(usesGemini()&&navigator.onLine!==false)){wk.textContent='';return}
+  function wakeUp(){if(!offReady()||(usesGemini()&&navigator.onLine!==false)){wk.textContent='';return}
     if(OFF&&OFFKEY==pick().id+'|'+conf().ctx){wk.textContent='';return}
     wk.textContent='Kurczak się budzi…';offEngine(p=>{wk.textContent='Kurczak się budzi… '+Math.round((p.progress||0)*100)+'%'})
       .then(()=>{wk.textContent='Kurczak nie śpi 🐣';setTimeout(()=>{wk.textContent=''},2500)},()=>{wk.textContent=''})}
@@ -519,18 +531,19 @@ CHK.pageAI=function(m){m.innerHTML='';
   function add(role,text){const d=document.createElement('div');d.className='ckm '+(role=='user'?'u':'a');d.innerHTML=role=='user'?esc(text).replace(/\n/g,'<br>'):md(text);box.append(d);box.scrollTop=box.scrollHeight;return d}
   /* tryb offline: pobranie modelu raz (przy internecie), potem dziala bez sieci */
   function offUI(){wakeUp();offBox.innerHTML='';if(BOTPAGE)return;const d=document.createElement('div');d.className='ckset';
-    const none=()=>{offBox.innerHTML='';d.innerHTML='<b>Czat niedostępny na tym urządzeniu</b><span style="color:var(--mu);font-size:14px">'+NOGPUTXT+'</span>';offBox.append(d)};
-    if(usesGemini())return;  /* czat online nie potrzebuje karty graficznej */
-    gpuOk().then(ok=>{if(!ok&&(!d.childNodes.length||d.isConnected))none()});
-    if(!navigator.gpu)return;
+    if(usesGemini())return;  /* czat online nic nie pobiera */
+    /* najpierw sprawdzamy karte: od tego zalezy, ktory model proponujemy */
+    gpuOk().then(()=>{if(offBox.isConnected&&!offBox.childNodes.length){toolsUI();draw()}});
+    function draw(){
     if(offReady())return;  /* model juz pobrany: nic nie pokazujemy */
-    d.innerHTML='<b style="font-size:20px">Pobierz ten model</b><span style="color:var(--mu);font-size:14px">Model: '+pick().n+'. Pobierasz go tylko 1 raz; potrzebuje ok. '+pick().gb+' GB pamięci karty graficznej. Czas zależy od internetu. Potem Chicken AI działa nawet w trybie samolotowym.</span>';
+    const need=isMob()?'zajmuje ok. '+pick().mb+' MB (najlepiej pobierać przez Wi-Fi) i działa na procesorze, więc odpowiada wolniej':'potrzebuje ok. '+pick().gb+' GB pamięci karty graficznej';
+    d.innerHTML='<b style="font-size:20px">Pobierz ten model</b><span style="color:var(--mu);font-size:14px">Model: '+pick().n+'. Pobierasz go tylko 1 raz; '+need+'. Czas zależy od internetu. Potem Chicken AI działa nawet w trybie samolotowym.</span>';
     const bt=document.createElement('button');bt.className='bt ckdl';bt.textContent='Pobierz';const bar=document.createElement('div');bar.className='ckbar';bar.hidden=true;const bi=document.createElement('div');bar.append(bi);const tx=document.createElement('span');tx.style.cssText='font-size:13px;color:var(--mu)';
-    bt.onclick=async()=>{bt.disabled=true;bar.hidden=false;try{await offEngine(p=>{bi.style.width=Math.round((p.progress||0)*100)+'%';tx.textContent=p.text||''});offUI()}catch(e){bt.disabled=false;tx.textContent=e.message=='NOGPU'?NOGPUTXT:'Nie udało się pobrać: '+e.message}};
+    bt.onclick=async()=>{bt.disabled=true;bar.hidden=false;try{await offEngine(p=>{bi.style.width=Math.round((p.progress||0)*100)+'%';tx.textContent=p.text||''});offUI()}catch(e){bt.disabled=false;tx.textContent='Nie udało się pobrać: '+e.message}};
     /* okienko na srodku; po pobraniu znika, a po 'Pozniej' zostaje maly przycisk */
     const ov=document.createElement('div');ov.className='ckov';const later=document.createElement('button');later.className='bt w';later.textContent='Później';
     const open=document.createElement('button');open.className='bt';open.textContent='Pobierz model';open.style.marginBottom='10px';open.hidden=true;open.onclick=()=>{ov.hidden=false;open.hidden=true};
-    later.onclick=()=>{ov.hidden=true;open.hidden=false};d.append(bt,later,bar,tx);ov.append(d);offBox.append(open,ov)}
+    later.onclick=()=>{ov.hidden=true;open.hidden=false};d.append(bt,later,bar,tx);ov.append(d);offBox.append(open,ov)}}
   /* wykonanie znacznika od modelu; zwraca tekst do pokazania w czacie */
   function run(kind,arg,asked){
     if(kind=='ZWIEDZAJ'){browse('');return'Idę myszkować po stronie 🐔 Podgląd i dziennik są przy czacie.'}
@@ -564,7 +577,7 @@ CHK.pageAI=function(m){m.innerHTML='';
       if(x.id==c.id&&x.msgs.length){const del=btn('✕','x',()=>{if(!confirm('Usunąć ten czat?'))return;chats=chats.filter(y=>y.id!=x.id);curId='';current();saveChats();showChat();toolsUI()});del.title='Usuń czat';del.setAttribute('aria-label','Usuń czat');chip.append(del)}
       bar1.append(chip)});
     const plans=()=>{closePlay();m.innerHTML='';intro(m,()=>CHK.pageAI(m),2)};
-    if(CHK.isPro()){const seg=document.createElement('span');seg.className='ckseg';[['fast','⚡ Szybki'],['normal','🐣 Zwykły'],['smart','🧠 Mądry']].forEach(([k,n])=>{const b=btn(n,(localStorage.getItem('ck_model')||'normal')==k?'on':'',()=>{localStorage.setItem('ck_model',k);toolsUI();offUI()});b.disabled=codeOn();b.title=MODELS[k].n;seg.append(b)});
+    if(CHK.isPro()){const seg=document.createElement('span');seg.className='ckseg';[['fast','⚡ Szybki'],['normal','🐣 Zwykły'],['smart','🧠 Mądry'],['mobile','📱 Mobilny']].forEach(([k,n])=>{const b=btn(n,(NOCARD?'mobile':localStorage.getItem('ck_model')||'normal')==k?'on':'',()=>{localStorage.setItem('ck_model',k);toolsUI();offUI()});b.disabled=codeOn()||NOCARD&&k!='mobile';b.title=MODELS[k].n;seg.append(b)});
       bar2.append(seg,btn('</> Tryb kodu','ckpill'+(codeOn()?' on':''),()=>{localStorage.setItem('ck_code',codeOn()?'0':'1');toolsUI();offUI()}),btn('👑 Pro do '+new Date(S.pro).toLocaleDateString('pl-PL'),'ckpill gold',plans))}
     else bar2.append(btn('Plan Free · zobacz Pro 🐔','ckpill gold',plans));
     if(busy)lock(true)}
@@ -592,9 +605,9 @@ CHK.pageAI=function(m){m.innerHTML='';
       else if(ACT.test(out))out=out.replace(ACT,'').trim()||'Nie zrozumiałem. Możesz zapytać inaczej?';
       CHK.pay(len);
       record(cur,text,out);
-      await ty.finish(out);wait.innerHTML=md(out)+(r.offline?'<div style="font-size:12px;opacity:.6;margin-top:6px">WEBLLM · na Twoim komputerze</div>':'')}
+      await ty.finish(out);wait.innerHTML=md(out)+(r.offline?'<div style="font-size:12px;opacity:.6;margin-top:6px">'+(isMob()?'Mobilny':'WEBLLM')+' · na Twoim urządzeniu</div>':'')}
     catch(e){ty.stop();if(e.message=='LIMIT'){wait.remove();ub.remove();ta.value=text;const u=Date.now()+e.wait*1000;localStorage.setItem('ck_sleep',u);busy=false;lock(false);showSleep(u);box.scrollTop=box.scrollHeight;return}
-      wait.innerHTML=e.message=='OFFNOMODEL'?'Najpierw kliknij „Pobierz model” u góry.':e.message=='NONET'?'Brak połączenia z internetem. Pobierz model (u góry), żeby rozmawiać bez sieci.':e.message=='NOGPU'?NOGPUTXT:'Nie udało się: '+esc(e.message)+' (token nie został pobrany).'}
+      wait.innerHTML=e.message=='OFFNOMODEL'?'Najpierw kliknij „Pobierz model” u góry.':e.message=='NONET'?'Brak połączenia z internetem. Pobierz model (u góry), żeby rozmawiać bez sieci.':'Nie udało się: '+esc(e.message)+' (token nie został pobrany).'}
     busy=false;go.disabled=false;toolsUI();box.scrollTop=box.scrollHeight;ta.focus()}
   go.onclick=send;ta.onkeydown=e=>{if(e.key=='Enter'&&!e.shiftKey){e.preventDefault();send()}}};
 /* ---------- Pro: kurczak-agent na czacie ---------- */
