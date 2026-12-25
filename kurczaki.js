@@ -101,6 +101,20 @@ const GIFTS=[[50,5],[60,10],[80,5],[100,10],[150,20]],XDAYS=3;  /* [monetki, tok
 /* sezon: od 1 grudnia do 6 stycznia; zwraca rok grudnia albo 0 poza sezonem */
 const xmas=()=>{const d=new Date(),m=d.getMonth();return m==11?d.getFullYear():m==0&&d.getDate()<=6?d.getFullYear()-1:0};
 
+/* ---------- przelewy i alarm ----------
+   Kazda wplata ma ID zrodla (gra, prezent, pobranie...). Alarm: wywolanie z konsoli albo wiecej niz MAXWIN monetek naraz
+   (najwyzsza uczciwa nagroda: 200 za HIPER). */
+const MAXWIN=200;
+const SRCN={prezent:'Prezent',pobranie:'Pierwsze pobranie',pro:'Codzienne tokeny Pro',sklep:'Zakup tokenów'};
+const srcName=id=>SRCN[id]||(GAMES.find(g=>g[0]===id)||[])[1]||id;
+/* ramki stosu: ta funkcja, metoda CHK, wywolujacy. Skrypt strony ma adres strony, kod z konsoli go nie ma */
+function fromConsole(){const f=String(new Error().stack||'').split('\n').filter(l=>/:\d+:\d+/.test(l));if(!String(new Error().stack||''))return false;
+  const home=location.protocol=='file:'?'file:':location.origin;return!(f[2]||'').includes(home)}
+function alarm(how,c,t){caught(lget(KEY)||'',how);S.arr={c,t,how};write()}
+/* false = przelew zablokowany */
+function transfer(id,c,t){if(c>MAXWIN){alarm('przelew '+c+' monetek (ID: '+id+'), a najwięcej wolno '+MAXWIN,c,t);return false}
+  S.log=[{id,c,t,at:Date.now()},...(S.log||[])].slice(0,20);return true}
+
 /* ---------- API dla gier i strony ---------- */
 const CHK={
   get coins(){return S.c},get tokens(){return S.t},count:id=>+S.own[id]||0,
@@ -110,11 +124,14 @@ const CHK={
   coinEl,tokenEl,
   /* nagroda za wygrana: tier 0..3, zabezpieczenie przed spamem (min. 20 s miedzy nagrodami w tej samej grze) */
   /* from = prog juz wyplacony w tej rozgrywce (-1 lub brak = nic): wtedy doplaca tylko roznice */
-  win(game,tier,label,from){tier=Math.max(0,Math.min(3,tier|0));const up=from>=0,now=Date.now();S.w=S.w||{};
+  win(game,tier,label,from){if(fromConsole()){alarm('przelew z konsoli (ID: console)',REWARD[Math.max(0,Math.min(3,tier|0))],0);return 0}
+    tier=Math.max(0,Math.min(3,tier|0));const up=from>=0,now=Date.now();S.w=S.w||{};
     const bot=!!(window.CKCTL&&window.CKCTL.bot),cost=bot?Math.ceil((REWARD[tier]-(up?REWARD[from]:0))/BOT_COINS):0;
     if(cost>S.t){if(now-poor>8000){poor=now;toast('Za mało tokenów','Kurczak potrzebuje '+cost+', żeby zarobić te monetki')}return 0}if(!up&&S.w[game]&&now-S.w[game]<20000)return 0;S.w[game]=now;
-    if(!GAMES.some(g=>g[0]===game)){caught(lget(KEY)||'','wywołanie CHK.win z konsoli');return 0}
-    const v=REWARD[tier]-(up?REWARD[from]:0),pay=Math.min(v,S.fine||0);if(pay)S.fine-=pay;S.c+=v-pay;S.t-=cost;save();if(cost)toast('−'+cost+' tokenów','Praca kurczaka');
+    const v=REWARD[tier]-(up?REWARD[from]:0);
+    if(!GAMES.some(g=>g[0]===game)){alarm('przelew z nieznanym ID: '+game,v,0);return 0}
+    if(!transfer(game,v,0))return 0;
+    const pay=Math.min(v,S.fine||0);if(pay)S.fine-=pay;S.c+=v-pay;S.t-=cost;save();if(cost)toast('−'+cost+' tokenów','Praca kurczaka');
     if(pay&&window.POLICJA){POLICJA.pay(pay);toast('−'+pay+' monetek na mandat',S.fine?'Zostało '+S.fine:'Mandat spłacony!')}
     if(v>pay)toast('+'+(v-pay)+' monetek',(label||'Wygrana')+' · '+TIERN[tier]);return v},
   get fine(){return S.fine||0},
@@ -122,21 +139,21 @@ const CHK={
   cost(len){return Math.floor(((S.ch||0)+len)/PER_TOKEN)},
   pay(len){const n=CHK.cost(len);if(S.t<n)return false;S.ch=((S.ch||0)+len)%PER_TOKEN;S.t-=n;save();return true},
   buy(id){const it=ITEMS.find(i=>i.id==id);if(!it||S.c<it.p)return false;S.c-=it.p;S.own[id]=(+S.own[id]||0)+1;save();toast('Kupiono: '+it.n,'−'+it.p+' monetek');return true},
-  buyTokens(tokens,coins){if(S.c<coins)return false;S.c-=coins;S.t+=tokens;save();toast('+'+tokens+' tokenów','−'+coins+' monetek');return true},
+  buyTokens(tokens,coins){const pk=PACKS.find(x=>x[0]===tokens&&x[1]===coins);if(!pk){alarm('zakup tokenów poza cennikiem (ID: console)',0,Number(tokens)||0);return false}if(S.c<coins||!transfer('sklep',-coins,tokens))return false;S.c-=coins;S.t+=tokens;save();toast('+'+tokens+' tokenów','−'+coins+' monetek');return true},
   /* pierwsze pobranie programu = 100 tokenow */
-  download(name){S.dl=S.dl||{};if(S.dl[name])return 0;S.dl[name]=1;S.t+=100;save();toast('+100 tokenów','Pierwsze pobranie: '+name);return 100},
+  download(name){if(fromConsole()){alarm('tokeny za pobranie z konsoli (ID: console)',0,100);return 0}S.dl=S.dl||{};if(S.dl[name]||!transfer('pobranie',0,100))return 0;S.dl[name]=1;S.t+=100;save();toast('+100 tokenów','Pierwsze pobranie: '+name);return 100},
   onChange:f=>ls.push(f),
   xmas,GIFTS:GIFTS.length,
   giftOpened:i=>!!(S.gift||{})[xmas()+'_'+i],
   /* kazdy prezent raz na sezon */
-  openGift(i){const y=xmas(),g=GIFTS[i];if(!y||!g||CHK.giftOpened(i))return null;S.gift={...S.gift,[y+'_'+i]:1};S.c+=g[0];S.t+=g[1];save();return{coins:g[0],tokens:g[1]}},
+  openGift(i){const y=xmas(),g=GIFTS[i];if(fromConsole()){alarm('prezent otwarty z konsoli (ID: console)',g?g[0]:0,g?g[1]:0);return null}if(!y||!g||CHK.giftOpened(i)||!transfer('prezent',g[0],g[1]))return null;S.gift={...S.gift,[y+'_'+i]:1};S.c+=g[0];S.t+=g[1];save();return{coins:g[0],tokens:g[1]}},
   /* darmowe Pro: raz na sezon, do odbioru do konca 1 stycznia */
   freePro(){const y=xmas();return y&&new Date()<new Date(y+1,0,2)?{days:XDAYS,taken:S.xpro===y}:null},
-  takeFreePro(){const f=CHK.freePro();if(!f||f.taken)return false;S.xpro=xmas();S.pro=Math.max(Date.now(),S.pro||0)+XDAYS*864e5;save();toast('Plan Pro na '+XDAYS+' dni 🎄','Wesołych Świąt!');CHK.daily();return true},
+  takeFreePro(){if(fromConsole()){alarm('darmowe Pro wzięte z konsoli (ID: console)',0,0);return false}const f=CHK.freePro();if(!f||f.taken)return false;S.xpro=xmas();S.pro=Math.max(Date.now(),S.pro||0)+XDAYS*864e5;save();toast('Plan Pro na '+XDAYS+' dni 🎄','Wesołych Świąt!');CHK.daily();return true},
   isPro:()=>(S.pro||0)>Date.now(),proUntil:()=>S.pro||0,
   buyPro(k){const P=PRO[k];if(!P||S.c<P.price)return false;S.c-=P.price;S.pro=Math.max(Date.now(),S.pro||0)+P.days*864e5;save();toast('Plan Pro aktywny','−'+P.price+' monetek');CHK.daily();return true},
   /* Pro: codzienne tokeny, raz na dzien kalendarzowy */
-  daily(){if(!CHK.isPro())return 0;const d=new Date().toLocaleDateString('sv');if(S.day&&d<=S.day)return 0;S.day=d;S.t+=DAILY;save();toast('+'+DAILY+' tokenów','Codzienne tokeny Pro');return DAILY}
+  daily(){if(!CHK.isPro())return 0;const d=new Date().toLocaleDateString('sv');if(S.day&&d<=S.day)return 0;S.day=d;transfer('pro',0,DAILY);S.t+=DAILY;save();toast('+'+DAILY+' tokenów','Codzienne tokeny Pro');return DAILY}
 };
 Object.defineProperty(window,'CHK',{value:CHK});
 
@@ -261,7 +278,10 @@ CHK.pageShop=function(m){m.innerHTML='';const w=document.createElement('div');w.
       ITEMS.filter(i=>i.g==gid).forEach(it=>{const own=+S.own[it.id]||0,d=document.createElement('div');d.className='ckc'+(own?' on':'');d.innerHTML='<b>'+it.i+' '+esc(it.n)+'</b><p>'+esc(it.d)+'</p>';const r=document.createElement('div');r.className='pr';
         const q=document.createElement('span');q.style.cssText='font-size:13px;color:var(--mu)';q.textContent=own?'Masz: '+own+' szt.':'na 1 grę';
         const bt=document.createElement('button');bt.className='bt';bt.append(coinEl(20,'sys'),' '+it.p);bt.style.gap='6px';bt.disabled=S.c<it.p;bt.onclick=()=>CHK.buy(it.id);r.append(q,bt);d.append(r);g.append(d)});w.append(g)}
-    const n=document.createElement('p');n.className='cknote';n.textContent='Dodatki są jednorazowe: po 1 sztuce każdego posiadanego dodatku zużywa się sama na start gry. Saldo jest zapisane w tej przeglądarce i podpisane sumą kontrolną. Zmiana wartości ręcznie kończy się wizytą kurzej policji i mandatem.';w.append(n)}
+    const n=document.createElement('p');n.className='cknote';n.textContent='Dodatki są jednorazowe: po 1 sztuce każdego posiadanego dodatku zużywa się sama na start gry. Saldo jest zapisane w tej przeglądarce i podpisane sumą kontrolną. Zmiana wartości ręcznie kończy się wizytą kurzej policji i mandatem.';w.append(n);
+    /* historia przelewow: ID zrodla, kwota, godzina */
+    if((S.log||[]).length){const h=document.createElement('h2');h.className='cks';h.textContent='Ostatnie przelewy';const u=document.createElement('ul');u.className='cknote';
+      S.log.forEach(x=>{const li=document.createElement('li');li.textContent=new Date(x.at).toLocaleString('pl-PL')+' · ID: '+x.id+' ('+srcName(x.id)+')'+(x.c?' · '+(x.c>0?'+':'')+x.c+' monetek':'')+(x.t?' · +'+x.t+' tokenów':'');u.append(li)});w.append(h,u)}}
   draw();const f=()=>{if(document.body.contains(w))draw()};ls.push(f)};
 
 /* ---------- strona: Chicken AI (czat) ---------- */
