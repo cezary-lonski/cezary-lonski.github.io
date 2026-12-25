@@ -52,6 +52,8 @@ function save(){write();pill();ls.forEach(f=>f())}
 const ls=[];load();
 addEventListener('storage',e=>{if(e.key==KEY){guard();const good=mirrored();if(good&&lget(KEY)===good){S=read(parse(good));pill();ls.forEach(f=>f());police()}}});
 setInterval(guard,1000);
+/* zimowy styl: tylko w sezonie, dolaczany tak samo jak policja */
+if(!window.ZIMA){const z=document.createElement('script');z.src=(document.currentScript.src||'kurczaki.js').replace(/kurczaki\.js.*$/,'zima.js');document.head.appendChild(z)}
 /* policje dolacza ten plik, nie index.html: zapis z edytora strony (?edit) nie moze jej zgubic */
 if(!window.POLICJA){const p=document.createElement('script');p.src=(document.currentScript.src||'kurczaki.js').replace(/kurczaki\.js.*$/,'policja.js');p.onload=()=>{pill();police()};document.head.append(p)}
 
@@ -94,6 +96,11 @@ function coinEl(size,side){const c=document.createElement('canvas');c.width=c.he
   c.dataset.side=side||'ai';drawCoin(c,side);[IM.ai].forEach(i=>{if(!i.complete)i.addEventListener('load',()=>drawCoin(c,c.dataset.side),{once:true})});return c}
 const tokenEl=sz=>coinEl(sz,'ai');
 
+/* ---------- swieta: prezenty i darmowe Pro (wyglad w zima.js) ---------- */
+const GIFTS=[[50,5],[60,10],[80,5],[100,10],[150,20]],XDAYS=3;  /* [monetki, tokeny] */
+/* sezon: od 1 grudnia do 6 stycznia; zwraca rok grudnia albo 0 poza sezonem */
+const xmas=()=>{const d=new Date(),m=d.getMonth();return m==11?d.getFullYear():m==0&&d.getDate()<=6?d.getFullYear()-1:0};
+
 /* ---------- API dla gier i strony ---------- */
 const CHK={
   get coins(){return S.c},get tokens(){return S.t},count:id=>+S.own[id]||0,
@@ -119,6 +126,13 @@ const CHK={
   /* pierwsze pobranie programu = 100 tokenow */
   download(name){S.dl=S.dl||{};if(S.dl[name])return 0;S.dl[name]=1;S.t+=100;save();toast('+100 tokenów','Pierwsze pobranie: '+name);return 100},
   onChange:f=>ls.push(f),
+  xmas,GIFTS:GIFTS.length,
+  giftOpened:i=>!!(S.gift||{})[xmas()+'_'+i],
+  /* kazdy prezent raz na sezon */
+  openGift(i){const y=xmas(),g=GIFTS[i];if(!y||!g||CHK.giftOpened(i))return null;S.gift={...S.gift,[y+'_'+i]:1};S.c+=g[0];S.t+=g[1];save();return{coins:g[0],tokens:g[1]}},
+  /* darmowe Pro: raz na sezon, do odbioru do konca 1 stycznia */
+  freePro(){const y=xmas();return y&&new Date()<new Date(y+1,0,2)?{days:XDAYS,taken:S.xpro===y}:null},
+  takeFreePro(){const f=CHK.freePro();if(!f||f.taken)return false;S.xpro=xmas();S.pro=Math.max(Date.now(),S.pro||0)+XDAYS*864e5;save();toast('Plan Pro na '+XDAYS+' dni 🎄','Wesołych Świąt!');CHK.daily();return true},
   isPro:()=>(S.pro||0)>Date.now(),proUntil:()=>S.pro||0,
   buyPro(k){const P=PRO[k];if(!P||S.c<P.price)return false;S.c-=P.price;S.pro=Math.max(Date.now(),S.pro||0)+P.days*864e5;save();toast('Plan Pro aktywny','−'+P.price+' monetek');CHK.daily();return true},
   /* Pro: codzienne tokeny, raz na dzien kalendarzowy */
