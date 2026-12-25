@@ -77,7 +77,7 @@ const ITEMS=[
  {id:'football_k',g:'football',n:'Mocny kop',d:'Piłka po Twoim kopnięciu leci 15% mocniej.',p:250,i:'⚽'},
  {id:'pingpong_p',g:'pingpong',n:'Większa paletka',d:'Twoja deska jest o 30% dłuższa.',p:200,i:'🏓'},
  {id:'pingpong_s',g:'pingpong',n:'Wolne jajko',d:'Jajko przyspiesza o połowę wolniej.',p:250,i:'🐌'}];
-const PRO={m:{price:5000,days:30,n:'miesiąc'},y:{price:50000,days:365,n:'rok'}},DAILY=5;
+const PRO={m:{price:5000,days:30,n:'miesiąc'},y:{price:50000,days:365,n:'rok'}},DAILY=50;
 const PACKS=[[1,5],[5,25],[10,50]];  /* [tokeny, monetki]: 5 monetek = 1 token */
 
 /* ---------- moneta z wygrawerowana glowa kurczaka ---------- */
