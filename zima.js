@@ -44,6 +44,7 @@ body.zima.light{--bg:#eaf3fc;--card:#fff;--hov:#e0edfa;--ln:#cfe0f2}
 @keyframes zshake{25%{transform:rotate(-7deg)}75%{transform:rotate(7deg)}}
 @keyframes zblink{to{filter:brightness(1.500) drop-shadow(0 0 6px currentColor);opacity:.55}}
 @media(max-width:800px){#zlights i:nth-child(2n){display:none}.zdeco{opacity:.9}#ztree,#zman{display:none}.zcane{width:22px!important}}
+@media(max-width:800px) and (orientation:landscape){#zp{flex-direction:row;justify-content:center;margin:4px auto 10px;gap:8px}#zp .zpro{flex-wrap:nowrap;padding:4px 10px;font-size:13px;line-height:1.3}#zp .zpro .bt{min-height:36px;padding:6px 12px}#zp .zcount{font-size:12px;padding:4px 10px;align-self:center;max-width:220px}#zlights{display:none}}
 @media(prefers-reduced-motion:reduce){.zg,.zg svg,#zlights i{animation:none!important}}`;
 
 const calm=matchMedia('(prefers-reduced-motion:reduce)').matches;
