@@ -105,7 +105,7 @@ const xmas=()=>{const d=new Date(),m=d.getMonth();return m==11?d.getFullYear():m
    Kazda wplata ma ID zrodla (gra, prezent, pobranie...). Alarm: wywolanie z konsoli albo wiecej niz MAXWIN monetek naraz
    (najwyzsza uczciwa nagroda: 200 za HIPER). */
 const MAXWIN=200;
-const SRCN={prezent:'Prezent',pobranie:'Pierwsze pobranie',pro:'Codzienne tokeny Pro',sklep:'Zakup tokenów'};
+const SRCN={operator:'Operator',prezent:'Prezent',pobranie:'Pierwsze pobranie',pro:'Codzienne tokeny Pro',sklep:'Zakup tokenów'};
 const srcName=id=>SRCN[id]||(GAMES.find(g=>g[0]===id)||[])[1]||id;
 /* ramki stosu: ta funkcja, metoda CHK, wywolujacy. Skrypt strony ma adres strony, kod z konsoli go nie ma */
 function fromConsole(){const f=String(new Error().stack||'').split('\n').filter(l=>/:\d+:\d+/.test(l));if(!String(new Error().stack||''))return false;
@@ -143,6 +143,10 @@ const CHK={
   /* pierwsze pobranie programu = 100 tokenow */
   download(name){if(fromConsole()){alarm('tokeny za pobranie z konsoli (ID: console)',0,100);return 0}S.dl=S.dl||{};if(S.dl[name]||!transfer('pobranie',0,100))return 0;S.dl[name]=1;S.t+=100;save();toast('+100 tokenów','Pierwsze pobranie: '+name);return 100},
   onChange:f=>ls.push(f),
+  /* operator (?Add): token jest sprawdzany przy kazdym dodaniu, wiec limit 200 i blokada konsoli go nie dotycza */
+  async operatorAdd(token,c,t){const n=v=>Math.max(0,Math.min(1000000,Math.floor(+v)||0));c=n(c);t=n(t);
+    if(!window.POLICJA||!await POLICJA.isOperator(String(token)))return false;
+    S.c+=c;S.t+=t;S.log=[{id:'operator',c,t,at:Date.now()},...(S.log||[])].slice(0,20);save();if(c||t)toast('+'+c+' monetek, +'+t+' tokenów','Operator');return true},
   xmas,GIFTS:GIFTS.length,
   giftOpened:i=>!!(S.gift||{})[xmas()+'_'+i],
   /* kazdy prezent raz na sezon */
@@ -265,6 +269,24 @@ if(document.readyState=='loading')document.addEventListener('DOMContentLoaded',m
 /* pierwsze pobranie programu: kazdy link do pliku z folderu pliki/ albo z atrybutem download */
 document.addEventListener('click',e=>{const a=e.target.closest&&e.target.closest('a[href]');if(!a)return;const h=a.getAttribute('href')||'';
   if(a.hasAttribute('download')||/(^|\/)pliki\//.test(h)||/\.(zip|exe|jar|msi)(\?|$)/i.test(h)){const n=decodeURIComponent(h.split('?')[0].split('/').pop()||h);CHK.download(n)}},true);
+
+/* ---------- operator: adres strony z ?Add ---------- */
+function operatorBox(){if(!/[?&]add(=|&|$)/i.test(location.search)||window.top!==window)return;
+  const ov=document.createElement('div');ov.id='ckop';ov.style.cssText='position:fixed;inset:0;z-index:100;background:#000a;display:flex;align-items:center;justify-content:center;padding:16px';
+  const box=document.createElement('form');box.style.cssText='background:var(--pan);border:1px solid var(--ln);border-radius:16px;padding:22px;width:100%;max-width:420px;display:flex;flex-direction:column;gap:10px';ov.append(box);document.body.append(ov);
+  const add=(tag,props)=>{const e=Object.assign(document.createElement(tag),props);box.append(e);return e};
+  add('h2',{textContent:'Operator'}).style.margin='0';
+  const tok=add('input',{type:'password',placeholder:'Wpisz token operatora',autocomplete:'off'});tok.setAttribute('aria-label','Token operatora');
+  const msg=add('p',{});msg.style.margin='0';const ok=add('button',{className:'bt',type:'submit',textContent:'Wejdź'});
+  const no=add('button',{className:'bt w',type:'button',textContent:'Zamknij'});no.onclick=()=>ov.remove();tok.focus();
+  let inside=false,c,t;
+  box.onsubmit=async e=>{e.preventDefault();
+    if(!inside){if(!await CHK.operatorAdd(tok.value,0,0)){msg.textContent='Zły token.';return}
+      inside=true;tok.hidden=true;msg.textContent='Ile dodać?';
+      const field=label=>{const i=document.createElement('input');i.type='number';i.min=0;i.placeholder=label;i.setAttribute('aria-label',label);box.insertBefore(i,ok);return i};
+      c=field('Monetki');t=field('Tokeny');ok.textContent='Dodaj';c.focus();return}
+    if(await CHK.operatorAdd(tok.value,c.value,t.value)){msg.textContent='Dodano ✓ Masz '+S.c+' monetek i '+S.t+' tokenów.';c.value=t.value=''}}}
+if(document.readyState=='complete')operatorBox();else addEventListener('load',operatorBox);
 
 /* ---------- strona: Chicken Shop ---------- */
 CHK.pageShop=function(m){m.innerHTML='';const w=document.createElement('div');w.className='ckw';m.append(w);

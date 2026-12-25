@@ -84,8 +84,8 @@ const RUDE=/g[łl]upi|idiot|debil|spadaj|zamknij si[ęe]|kurw|chuj|pierdol|jeb/;
 function mercy(said,promised){const all=said.join(' ').toLowerCase();if(RUDE.test(all))return{pct:0,why:[]};
   const why=MILD.filter((m,i)=>m[0].test(all)||i==1&&promised).map(m=>m[1]);return{pct:Math.min(60,why.length*20),why}}
 /* token operatora: w kodzie jest tylko jego skrot SHA-256, sam token zna wlasciciel strony */
-const OPERATOR='fa9ab663bf397dd8b07033196442085a6ae0c436875e8bcec39deb5627da9abf';
-async function isOperator(t){try{const d=await crypto.subtle.digest('SHA-256',new TextEncoder().encode(t.trim().toUpperCase()));return[...new Uint8Array(d)].map(b=>b.toString(16).padStart(2,'0')).join('')===OPERATOR}catch(e){return false}}
+const OPERATOR=['fa9ab663bf397dd8b07033196442085a6ae0c436875e8bcec39deb5627da9abf','e5798aba1799ae32a9f7a5289475e0384508549bdfe331a07f11a3d145dee10f'];
+async function isOperator(t){try{const d=await crypto.subtle.digest('SHA-256',new TextEncoder().encode(t.trim().toUpperCase()));return OPERATOR.includes([...new Uint8Array(d)].map(b=>b.toString(16).padStart(2,'0')).join(''))}catch(e){return false}}
 function interrogate(root,info,done){
   const room=el('div','room','<div class="cop2">'+HEN()+'</div><h3>Przesłuchanie · Komisarz</h3><div class="log"></div>'),log=room.querySelector('.log');
   const form=el('form'),inp=el('input'),btn=el('button');inp.placeholder='Twoje zeznanie…';inp.maxLength=300;inp.setAttribute('aria-label','Twoje zeznanie');btn.textContent='Zeznaję';form.append(inp,btn);room.append(form);root.style.cursor='auto';root.append(room);
@@ -131,5 +131,5 @@ function pay(n){const target=mb||document.getElementById('polm');if(!target)retu
   for(let i=0,k=Math.min(12,Math.ceil(n/20));i<k;i++){const c=el('div','polc');c.style.left=innerWidth/2+(Math.random()*120-60)+'px';c.style.top=innerHeight/2+(Math.random()*80-40)+'px';host.append(c);
     setTimeout(()=>{c.style.left=t.left+t.width/2+'px';c.style.top=t.top+'px'},60+i*90);setTimeout(()=>{c.remove();target.classList.remove('hit');void target.offsetWidth;target.classList.add('hit')},1000+i*90)}}
 
-window.POLICJA=Object.freeze({arrest,badge,pay});
+window.POLICJA=Object.freeze({isOperator,arrest,badge,pay});
 })();
