@@ -25,7 +25,6 @@ body.zima.light{--bg:#eaf3fc;--card:#fff;--hov:#e0edfa;--ln:#cfe0f2}
 .zima .cd{position:relative}.zima .cd::before{content:'';position:absolute;z-index:3;left:0;right:0;top:-2px;height:14px;background:${SNOW} left top/52px 100% repeat-x;pointer-events:none}
 .zima input#q{box-shadow:0 -4px 0 -1px #fff,0 0 0 1px #b9d3ee}
 .zima main h2,.zima main h1{text-shadow:0 2px 0 #fff}
-.zima #mh .bt+.bt{margin-top:2px}.zima #mh .ck svg{width:68px;height:74px;overflow:visible}
 #zsnow{position:fixed;inset:0;width:100%;height:100%;pointer-events:none;z-index:25}
 #zlights{position:absolute;left:0;right:0;top:74px;height:22px;display:flex;justify-content:space-around;pointer-events:none;z-index:29}
 #zlights i{width:9px;height:14px;border-radius:50% 50% 50% 50%/40% 40% 60% 60%;margin-top:3px;animation:zblink 1.600s infinite alternate}
@@ -44,9 +43,11 @@ body.zima.light{--bg:#eaf3fc;--card:#fff;--hov:#e0edfa;--ln:#cfe0f2}
 @keyframes zshake{25%{transform:rotate(-7deg)}75%{transform:rotate(7deg)}}
 @keyframes zblink{to{filter:brightness(1.500) drop-shadow(0 0 6px currentColor);opacity:.55}}
 @media(max-width:800px){#zlights i:nth-child(2n){display:none}.zdeco{opacity:.9}#ztree,#zman{display:none}.zcane{width:22px!important}}
-@media(max-width:800px) and (orientation:landscape){#zp{flex-direction:row;justify-content:center;margin:4px auto 10px;gap:8px}#zp .zpro{flex-wrap:nowrap;padding:4px 10px;font-size:13px;line-height:1.3}#zp .zpro .bt{min-height:36px;padding:6px 12px}#zp .zcount{font-size:12px;padding:4px 10px;align-self:center;max-width:220px}#zlights{display:none}}
+@media(max-width:800px),(max-height:500px){#zp{flex-direction:row;justify-content:center;align-items:stretch;margin:2px auto 0;gap:6px}#zp .zpro{flex-wrap:nowrap;padding:4px 8px;gap:6px;font-size:12px;line-height:1.3;border-width:2px}#zp .zpro .bt{min-height:34px;padding:4px 10px;font-size:13px}#zp .zcount{font-size:11px;padding:4px 8px;max-width:150px;display:flex;align-items:center}}
+body>#zp{position:fixed;z-index:35;left:50%;top:6px;transform:translateX(-50%);margin:0;white-space:nowrap}body>#zp .zpro small{display:inline}body>#zp .zcount{max-width:none;white-space:nowrap}body>#zp .zl{display:none}
 @media(prefers-reduced-motion:reduce){.zg,.zg svg,#zlights i{animation:none!important}}`;
 
+const low=matchMedia('(max-height:500px) and (orientation:landscape)');
 const calm=matchMedia('(prefers-reduced-motion:reduce)').matches;
 const el=(tag,a={},html='')=>{const e=document.createElement(tag);if(html)e.innerHTML=html;Object.assign(e,a);return e};
 
@@ -81,13 +82,15 @@ function hidden(){const h=(location.hash.slice(1)||'home').split('/'),off=docume
 /* panel na stronie glownej: darmowe Pro i prezenty */
 function panel(){const m=document.querySelector('main');if(!m)return;let p=document.getElementById('zp');
   if(document.body.classList.contains('zed')||(location.hash.slice(1)||'home')!='home'){p?.remove();return}
+  /* niski ekran (telefon w poziomie): panel w gornym pasku, zeby nie zaslanial rysunku i linkow */
+  const host=low.matches?document.body:m;
   const f=CHK.freePro(),found=[...Array(CHK.GIFTS).keys()].filter(i=>CHK.giftOpened(i)).length;
-  const state=JSON.stringify([f,found]);if(p&&p.parentNode==m&&p.dataset.s==state)return;
+  const state=JSON.stringify([f,found]);if(p&&p.parentNode==host&&p.dataset.s==state)return;
   p?.remove();p=el('div',{id:'zp'});p.dataset.s=state;
   if(f&&!f.taken){const c=el('div',{className:'zpro'},`<span>🎁 ${f.days} dni darmowego Pro<br><small>do odbioru do 1 stycznia</small></span>`);
     const bt=el('button',{className:'bt',type:'button',textContent:'Odbierz'});bt.onclick=()=>{if(CHK.takeFreePro()){const q=bt.getBoundingClientRect(),z=+document.documentElement.style.zoom||1;confetti((q.left+q.width/2)/z,q.top/z);panel()}};c.append(bt);p.append(c)}
-  p.append(el('div',{className:'zcount'},found<CHK.GIFTS?`🔎 Na stronie ukryły się prezenty! Znalezione: ${found}/${CHK.GIFTS}`:'🎄 Wszystkie prezenty znalezione. Wesołych Świąt!'));
-  m.prepend(p)}
+  p.append(el('div',{className:'zcount'},found<CHK.GIFTS?`🔎<span class="zl"> Na stronie ukryły się prezenty! Znalezione:</span> ${found}/${CHK.GIFTS}`:'🎄<span class="zl"> Wszystkie prezenty znalezione. Wesołych Świąt!</span>'));
+  host.prepend(p)}
 function confetti(x,y){if(calm)return;for(let i=0;i<30;i++){const n=el('span',{className:'zfx',textContent:'❄★🎄'.match(/./gu)[i%3]});n.style.cssText=`left:${x}px;top:${y}px;color:${BOX[i%5][0]}`;document.body.append(n);
   const a=Math.random()*Math.PI*2,d=50+Math.random()*120;n.animate([{transform:'translate(0,0)',opacity:1},{transform:`translate(${Math.cos(a)*d}px,${Math.sin(a)*d+60}px) rotate(${d*3}deg)`,opacity:0}],{duration:1100+Math.random()*500,easing:'ease-out',fill:'forwards'}).onfinish=()=>n.remove()}}
 
@@ -95,7 +98,7 @@ function confetti(x,y){if(calm)return;for(let i=0;i<30;i++){const n=el('span',{c
 function hats(){
   document.querySelectorAll('#deco svg image, .zck image, #nav .lgo image').forEach(im=>{if(!/kurczak-|^data:/.test(im.getAttribute('href')||'')||im.parentNode.querySelector('.zhat'))return;
     im.insertAdjacentHTML('afterend',HAT)});
-  document.querySelectorAll('#mh .ck img, #lg').forEach(i=>{const s=el('span',{className:'zck'},svg('0 -8 64 72',`<image href="${i.getAttribute('src')}" width="64" height="64"/>`,i.id=='lg'?'width="40" height="45"':''));i.replaceWith(s)})}
+  document.querySelectorAll('#lg').forEach(i=>{const s=el('span',{className:'zck'},svg('0 -8 64 72',`<image href="${i.getAttribute('src')}" width="64" height="64"/>`,i.id=='lg'?'width="40" height="45"':''));i.replaceWith(s)})}
 
 function snow(){if(calm)return;const c=el('canvas',{id:'zsnow'});c.setAttribute('aria-hidden','true');document.body.append(c);const x=c.getContext('2d');let W,H,F=[];
   const size=()=>{W=c.width=c.clientWidth;H=c.height=c.clientHeight;F=Array.from({length:Math.min(130,W/9|0)},()=>({x:Math.random()*W,y:Math.random()*H,r:1+Math.random()*2.600,v:.3+Math.random()*.8,p:Math.random()*7}))};
@@ -117,6 +120,6 @@ function start(){
     snow()}
   const upd=()=>{document.body.classList.toggle('zed',document.body.classList.contains('ed'));hats();if(window.top===window){panel();hidden()}};
   let wait=0;const later=()=>{if(!wait)wait=requestAnimationFrame(()=>{wait=0;upd()})};
-  new MutationObserver(later).observe(pg,{childList:true,subtree:true});addEventListener('hashchange',later);CHK.onChange(later);upd()}
+  new MutationObserver(later).observe(pg,{childList:true,subtree:true});addEventListener('hashchange',later);addEventListener('resize',later);CHK.onChange(later);upd()}
 if(document.readyState=='complete')start();else addEventListener('load',start);
 })();
