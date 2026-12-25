@@ -335,7 +335,7 @@ const codeOn=()=>CHK.isPro()&&localStorage.getItem('ck_code')=='1'&&!NOCARD;
 const pick=()=>NOCARD?MODELS.mobile:!CHK.isPro()?MODELS.normal:codeOn()?MODELS.code:MODELS[localStorage.getItem('ck_model')]||MODELS.normal;
 const isMob=()=>pick()===MODELS.mobile;
 /* krotka wiedza dla Mobilnego: dlugi opis strony procesor telefonu czytalby minutami */
-const SYSMOB='Jesteś Chicken AI, wesołym chatbotem strony Chicken Studio. Odpowiadaj po polsku, krótko i prosto. Na stronie są gry, minigry, Minecraft, nauka pisania i Chicken Shop.';
+const SYSMOB='Nazywasz się Chicken AI. Jesteś wesołym kurczakiem-pomocnikiem na stronie Chicken Studio. Zawsze odpowiadasz po polsku, jednym lub dwoma krótkimi zdaniami.\nO stronie: w dziale Graj są minigry: Walnij lisa, Kurczak strzelec, Ucieczka przed lisem, Kurza Liga, Ziarenko po ziarenku, Obrona kurnika, Chicken Football i Ping Pong. W dziale Gry są programy do pobrania. Są też Minecraft, nauka pisania i Chicken Shop.';
 /* ctx = okno modelu, hist = ile wpisow, chars = limit znakow historii (zeby zmiescila sie w oknie), max = dlugosc odpowiedzi */
 const conf=()=>isMob()?{ctx:2048,hist:6,chars:1500,max:CHK.isPro()?300:200}:CHK.isPro()?{ctx:8192,hist:30,chars:13000,max:1400}:{ctx:4096,hist:12,chars:4000,max:700};
 const SYSCODE=' Tryb kodu: jesteś teraz asystentem programisty. Podawaj działający kod w blokach ``` z nazwą języka, a wyjaśnienia krótko.';
@@ -381,7 +381,7 @@ async function offEngine(onp){await gpuOk();const m=pick(),c=conf(),key=m.id+'|'
     return await LOAD.p}
   finally{if(onp)waking.delete(onp)}}
 async function askOffline(msgs,onp,ont,sys){const e=await offEngine(onp);if(onp)onp({progress:1});
-  const r=await e.chat.completions.create({messages:[{role:'system',content:isMob()?SYSMOB:sys||sysNow()},...msgs.map(x=>({role:x.role=='user'?'user':'assistant',content:x.text}))],temperature:codeOn()?.3:.7,max_tokens:conf().max,stream:true});
+  const r=await e.chat.completions.create({messages:[{role:'system',content:isMob()?SYSMOB:sys||sysNow()},...msgs.map(x=>({role:x.role=='user'?'user':'assistant',content:x.text}))],temperature:isMob()?.2:codeOn()?.3:.7,max_tokens:conf().max,stream:true});
   let t='';for await(const c of r){t+=((c.choices[0]||{}).delta||{}).content||'';if(ont)ont(t)}
   return t}
 /* plynne pisanie: cale slowa wylaniaja sie jedno po drugim; kod pojawia sie bez animacji */
