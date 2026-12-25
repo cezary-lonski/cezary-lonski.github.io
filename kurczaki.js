@@ -1,6 +1,6 @@
 /* Chicken Studio: monetki, Chicken tokeny, Chicken Shop i chatbot Chicken AI.
-   Monetki zdobywa sie w grach, w sklepie wymienia sie je na tokeny (100 monetek = 1 token) i jednorazowe dodatki do gier.
-   Tokeny wydaje sie na rozmowe z Chicken AI: 1 token za kazde 100 znakow napisanych przez uzytkownika (tez offline).
+   Monetki zdobywa sie w grach, w sklepie wymienia sie je na tokeny (5 monetek = 1 token) i jednorazowe dodatki do gier.
+   Tokeny wydaje sie na rozmowe z Chicken AI: 1 token za kazde 10 slow napisanych przez uzytkownika (tez offline).
    Stan jest zapisany w przegladarce i podpisany sumą kontrolną: reczna edycja salda w DevTools sciaga kurza policje (policja.js): dodane monety znikaja i jest mandat.
    (Bez serwera nie da sie zabezpieczyc tego w 100%, to ochrona przed przypadkowym i prostym oszukiwaniem.) */
 (function(){
@@ -15,9 +15,10 @@ const h53=s=>{let a=0xdeadbeef,b=0x41c6ce57;for(let i=0;i<s.length;i++){const c=
   a=Math.imul(a^(a>>>16),2246822507)^Math.imul(b^(b>>>13),3266489909);b=Math.imul(b^(b>>>16),2246822507)^Math.imul(a^(a>>>13),3266489909);
   return(4294967296*(2097151&b)+(a>>>0)).toString(36)};
 const b64=s=>btoa(unescape(encodeURIComponent(s))),unb64=s=>decodeURIComponent(escape(atob(s)));
-const START_T=50,START_C=100,PER_TOKEN=100;
+const START_T=50,START_C=100,TOKEN_COINS=5,PER_TOKEN=10;  /* cena tokenu w monetkach; slowa za 1 token */
+const words=s=>(String(s).match(/\S+/g)||[]).length;
 /* monetki wygrane przez kurczaka (bota) kosztuja: 1 token za kazde 10 monetek, zeby nie dalo sie ich nabic przez noc */
-const BOT_COINS=10;
+const BOT_COINS=5;
 let poor=0;
 const NEW=()=>({c:START_C,t:START_T,own:{},dl:{},w:{},n:0,ch:0,v:2});
 let S=NEW();
@@ -42,8 +43,8 @@ function caught(raw,how){let fake=null;try{fake=parse(raw)}catch(e){try{fake=JSO
 let odd=null;
 function guard(){const raw=lget(KEY),good=mirrored();if(good&&raw===good||!good&&!raw){odd=null;return}
   if(odd!==raw){odd=raw;setTimeout(guard,400);return}odd=null;load();pill();ls.forEach(f=>f())}
-/* mandat tyle, ile dopisano (token liczy sie jak 100 monetek): od 5 do 500; gdy kwoty nie da sie odczytac, 50 */
-const fineFor=a=>{const n=(a.c||0)+(a.t||0)*PER_TOKEN;return n?Math.min(FINE,Math.max(5,n)):50};
+/* mandat tyle, ile dopisano (token liczy sie jak 5 monetek): od 5 do 500; gdy kwoty nie da sie odczytac, 50 */
+const fineFor=a=>{const n=(a.c||0)+(a.t||0)*TOKEN_COINS;return n?Math.min(FINE,Math.max(5,n)):50};
 function police(){if(!S.arr||!window.POLICJA||window.top!==window)return;
   if(document.readyState=='loading'){document.addEventListener('DOMContentLoaded',police,{once:true});return}
   POLICJA.arrest({...S.arr,fine:fineFor(S.arr),llm:offReady()&&navigator.gpu?judge:null},fine=>{delete S.arr;if(fine)S.fine=Math.min(FINE,(S.fine||0)+fine);else{S.fine=0;S.k=0}save()})}
@@ -77,7 +78,7 @@ const ITEMS=[
  {id:'pingpong_p',g:'pingpong',n:'Większa paletka',d:'Twoja deska jest o 30% dłuższa.',p:200,i:'🏓'},
  {id:'pingpong_s',g:'pingpong',n:'Wolne jajko',d:'Jajko przyspiesza o połowę wolniej.',p:250,i:'🐌'}];
 const PRO={m:{price:5000,days:30,n:'miesiąc'},y:{price:50000,days:365,n:'rok'}},DAILY=5;
-const PACKS=[[1,100],[5,500],[10,1000]];  /* [tokeny, monetki]: 100 monetek = 1 token */
+const PACKS=[[1,5],[5,25],[10,50]];  /* [tokeny, monetki]: 5 monetek = 1 token */
 
 /* ---------- moneta z wygrawerowana glowa kurczaka ---------- */
 /* Chicken AI: obrazek kurczaka; Chicken System nie ma pliku ikony (to emoji 🐣 z jego kodu), wiec renderujemy je na canvasie */
@@ -135,9 +136,9 @@ const CHK={
     if(pay&&window.POLICJA){POLICJA.pay(pay);toast('−'+pay+' monetek na mandat',S.fine?'Zostało '+S.fine:'Mandat spłacony!')}
     if(v>pay)toast('+'+(v-pay)+' monetek',(label||'Wygrana')+' · '+TIERN[tier]);return v},
   get fine(){return S.fine||0},
-  /* koszt wiadomosci: znaki sie sumuja, co pelne 100 schodzi 1 token */
-  cost(len){return Math.floor(((S.ch||0)+len)/PER_TOKEN)},
-  pay(len){const n=CHK.cost(len);if(S.t<n)return false;S.ch=((S.ch||0)+len)%PER_TOKEN;S.t-=n;save();return true},
+  /* koszt wiadomosci: slowa sie sumuja, co pelne 10 schodzi 1 token */
+  cost(text){return Math.floor(((S.wd||0)+words(text))/PER_TOKEN)},
+  pay(text){const n=CHK.cost(text);if(S.t<n)return false;S.wd=((S.wd||0)+words(text))%PER_TOKEN;S.t-=n;save();return true},
   buy(id){const it=ITEMS.find(i=>i.id==id);if(!it||S.c<it.p)return false;S.c-=it.p;S.own[id]=(+S.own[id]||0)+1;save();toast('Kupiono: '+it.n,'−'+it.p+' monetek');return true},
   buyTokens(tokens,coins){const pk=PACKS.find(x=>x[0]===tokens&&x[1]===coins);if(!pk){alarm('zakup tokenów poza cennikiem (ID: console)',0,Number(tokens)||0);return false}if(S.c<coins||!transfer('sklep',-coins,tokens))return false;S.c-=coins;S.t+=tokens;save();toast('+'+tokens+' tokenów','−'+coins+' monetek');return true},
   /* pierwsze pobranie programu = 100 tokenow */
@@ -292,9 +293,9 @@ if(document.readyState=='complete')operatorBox();else addEventListener('load',op
 CHK.pageShop=function(m){m.innerHTML='';const w=document.createElement('div');w.className='ckw';m.append(w);
   function draw(){w.innerHTML='';const hd=document.createElement('div');hd.className='ckh';hd.innerHTML='<h1>Chicken Shop</h1>';const bal=document.createElement('div');bal.className='ckbal';
     const a=document.createElement('span');a.append(coinEl(34,'sys'),S.c+' monetek');const b=document.createElement('span');b.append(tokenEl(34),S.t+' tokenów');bal.append(a,b);hd.append(bal);w.append(hd);
-    const p=document.createElement('p');p.style.color='var(--mu)';p.textContent='Monetki zdobywasz za wygrane w grach: Łatwy 50, Normalny 100, Trudny 150, HIPER 200. Pierwsze pobranie każdego programu daje 100 tokenów. 100 monetek = 1 token, a 1 token to 100 napisanych znaków.';w.append(p);
+    const p=document.createElement('p');p.style.color='var(--mu)';p.textContent='Monetki zdobywasz za wygrane w grach: Łatwy 50, Normalny 100, Trudny 150, HIPER 200. Pierwsze pobranie każdego programu daje 100 tokenów. 5 monetek = 1 token, a 1 token to 10 napisanych słów.';w.append(p);
     const h1=document.createElement('h2');h1.className='cks';h1.append(tokenEl(26),' Chicken tokeny');w.append(h1);const g1=document.createElement('div');g1.className='ckg';
-    PACKS.forEach(([t,c])=>{const d=document.createElement('div');d.className='ckc';d.innerHTML='<b>Tokeny: '+t+'</b><p>'+t*PER_TOKEN+' znaków do Chicken AI.</p>';const r=document.createElement('div');r.className='pr';
+    PACKS.forEach(([t,c])=>{const d=document.createElement('div');d.className='ckc';d.innerHTML='<b>Tokeny: '+t+'</b><p>'+t*PER_TOKEN+' słów do Chicken AI.</p>';const r=document.createElement('div');r.className='pr';
       const bt=document.createElement('button');bt.className='bt';bt.append(coinEl(20,'sys'),' '+c);bt.style.gap='6px';bt.disabled=S.c<c;bt.onclick=()=>{CHK.buyTokens(t,c)};r.append(bt);d.append(r);g1.append(d)});w.append(g1);
     for(const[gid,gn]of GAMES){const h=document.createElement('h2');h.className='cks';h.textContent=gn;w.append(h);const g=document.createElement('div');g.className='ckg';
       ITEMS.filter(i=>i.g==gid).forEach(it=>{const own=+S.own[it.id]||0,d=document.createElement('div');d.className='ckc'+(own?' on':'');d.innerHTML='<b>'+it.i+' '+esc(it.n)+'</b><p>'+esc(it.d)+'</p>';const r=document.createElement('div');r.className='pr';
@@ -345,7 +346,7 @@ function siteInfo(){let dl='';try{dl=D.c.gry.map(g=>g.name).filter(Boolean).slic
   '- Działy w menu: gry do pobrania'+(dl?' ('+dl+')':'')+', Graj (minigry w przeglądarce), Minecraft (mody i mapy), Pisanie (nauka pisania), Chicken Shop, Chicken AI.\n'+
   '- Minigry (grają w przeglądarce): '+((window.GRY||[]).map(g=>g.name+' - '+String(g.desc||'').split(/(?<=[.!?])\s/)[0].slice(0,110)).join(' | ')||GAMES.map(g=>g[1]).join(', '))+'\n'+
   '- Monetki: za wygrane w minigrach, Łatwy '+REWARD[0]+', Normalny '+REWARD[1]+', Trudny '+REWARD[2]+', HIPER '+REWARD[3]+'. Na start '+START_C+' monetek i '+START_T+' tokenów. Pierwsze pobranie każdego programu daje 100 tokenów.\n'+
-  '- Tokeny: kupuje się w Chicken Shop, '+PACKS.map(p=>p[0]+' za '+p[1]+' monetek').join(', ')+'. 1 token = '+PER_TOKEN+' znaków napisanych do Chicken AI.\n'+
+  '- Tokeny: kupuje się w Chicken Shop, '+PACKS.map(p=>p[0]+' za '+p[1]+' monetek').join(', ')+'. 1 token = '+PER_TOKEN+' słów napisanych do Chicken AI.\n'+
   '- Kurczak (plan Pro) może zarabiać monetki na polecenie, np. „zdobądź 100 monet”; kosztuje to 1 token za każde '+BOT_COINS+' monetek.\n'+
   '- Chicken Shop sprzedaje też jednorazowe dodatki do minigier.\n'+
   '- Plan Free (zwykły, darmowy): model Zwykły (WEBLLM) na komputerze użytkownika, zapisane czaty, krótsza pamięć rozmowy, brak codziennych tokenów.\n'+
@@ -428,7 +429,7 @@ function intro(m,done,first){document.body.classList.remove('ckfs');let k=first|
   const el=(tag,cls,html)=>{const e=document.createElement(tag);if(cls)e.className=cls;if(html)e.innerHTML=html;return e}
   function draw(){w.innerHTML='';const c=el('div','ckslide');w.append(c)
     if(k==0){c.append(el('img','ckhero'),el('h1','','Chatuj z Chicken AI na stronie!'),el('p','','Pobierz WEBLLM w minutę i ciesz się Chicken AI.'));c.querySelector('img').src='img/ck/chicken-ai.png'}
-    if(k==1){c.append(tokenEl(110),el('h1','','Chicken AI używa tokenów'),el('p','','Tokeny kupujesz w Chicken Shop za monetki wygrane w grach.<br>1 token = 100 napisanych znaków.'))
+    if(k==1){c.append(tokenEl(110),el('h1','','Chicken AI używa tokenów'),el('p','','Tokeny kupujesz w Chicken Shop za monetki wygrane w grach.<br>1 token = 10 napisanych słów.'))
       const b=el('div','ckbal'),t=el('span'),mo=el('span');t.append(tokenEl(30),START_T+' tokenów');mo.append(coinEl(30,'sys'),START_C+' monetek');b.append(t,mo);c.append(el('p','','Na start masz:'),b)}
     if(k==2){c.append(el('h1','','Zacznij teraz'));const g=el('div','ckplans');c.append(g)
       const plan=(name,list,label,on)=>{const d=el('div','ckc','<b>'+name+'</b><ul>'+list.map(x=>'<li>'+x+'</li>').join('')+'</ul>'),bt=el('button','bt');bt.textContent=label;bt.disabled=!on;if(on)bt.onclick=on;d.append(bt);g.append(d)}
@@ -514,8 +515,8 @@ CHK.pageAI=function(m){m.innerHTML='';
       if(id&&/(z?agra|graj|p?okona|strzel|wygraj|bro[ńn]|walnij|uciek|pobij|zabij)/.test(t)){seen=id;return playHere(id)?'Gram!':'Nie mogę teraz uruchomić tej gry.'}
       if(pg&&/^(wejd[źz]|otw[óo]rz|przejd[źz]|id[źz]|poka[żz]|w[łl][ąa]cz)/.test(t)){halt();ctl=null;if(pg[1].startsWith('#graj/'))seen=pg[1].slice(6);fr.contentWindow.location.hash=pg[1];return'Otwieram: '+pg[2]}
       if(/(z?agra|graj)/.test(t))return'W którą grę? Mam: '+GAMES.map(g=>g[1]).join(', ')+'.';
-      if(S.t<Math.max(1,CHK.cost(text.length)))return'Nie masz tylu tokenów.';
-      try{const r=await ask([{role:'user',text}],null,null,sysNow(WANTS.test(text)));CHK.pay(text.length);const act=WANTS.test(text)&&ACT.exec(r.text||'');
+      if(S.t<Math.max(1,CHK.cost(text)))return'Nie masz tylu tokenów.';
+      try{const r=await ask([{role:'user',text}],null,null,sysNow(WANTS.test(text)));CHK.pay(text);const act=WANTS.test(text)&&ACT.exec(r.text||'');
         if(!act)return r.text||'(brak odpowiedzi)';const kind=act[1].toUpperCase(),arg=(act[2]||'').trim();
         if(kind=='GRA')return playHere(arg.toLowerCase())?'Gram!':'Nie wiem, w którą grę mam zagrać.';
         if(kind=='ZWIEDZAJ'){setTimeout(()=>browse(''),600);return'Idę myszkować.'}
@@ -567,7 +568,7 @@ CHK.pageAI=function(m){m.innerHTML='';
     d.scrollIntoView({block:'nearest'})}
   const chat=document.createElement('div');chat.className='ckchat';const box=document.createElement('div');box.className='ckmsgs';
   const form=document.createElement('div');form.className='ckin';const ta=document.createElement('textarea');ta.placeholder=innerWidth<900?'Napisz wiadomość…':'Napisz wiadomość… (Enter wysyła, Shift+Enter nowa linia)';const go=document.createElement('button');go.className='bt';go.textContent='Wyślij';form.append(ta,go);chat.append(box,form);area.append(chat);
-  const note=document.createElement('p');note.className='cknote';note.textContent='1 token = 100 napisanych znaków, także offline. Chicken AI nie tworzy obrazów ani filmów. Tokeny kupisz w Chicken Shop za monetki wygrane w grach. ';w.append(note);
+  const note=document.createElement('p');note.className='cknote';note.textContent='1 token = 10 napisanych słów, także offline. Chicken AI nie tworzy obrazów ani filmów. Tokeny kupisz w Chicken Shop za monetki wygrane w grach. ';w.append(note);
   const again=document.createElement('a');again.href='#ai';again.textContent='Pokaż wstęp';again.onclick=e=>{e.preventDefault();localStorage.removeItem('ck_intro');CHK.pageAI(m)};note.append(again);
   function bl(){bal.innerHTML='';const b=document.createElement('span');b.append(tokenEl(30),S.t+' tokenów');bal.append(b)}
   function add(role,text){const d=document.createElement('div');d.className='ckm '+(role=='user'?'u':'a');d.innerHTML=role=='user'?esc(text).replace(/\n/g,'<br>'):md(text);box.append(d);box.scrollTop=box.scrollHeight;return d}
@@ -639,13 +640,13 @@ CHK.pageAI=function(m){m.innerHTML='';
       else{d.textContent=cmd.text;if(cmd.ok){const y=document.createElement('button');y.className='bt';y.textContent='Tak, kup';y.style.marginTop='6px';y.onclick=()=>{y.remove();add('model',cmd.ok()?'Kupione ✓':'Nie udało się kupić.')};d.append(document.createElement('br'),y)}if(cmd.go)location.hash=cmd.go}
       return}
     if(IMGRE.test(text)){const d=add('model','');d.innerHTML='Ja jestem tylko chatbotem i nie wygeneruję obrazów, zdjęć ani filmów 🐔<br>Do tego służy <a href="'+aiLink()+'"><b>aplikacja Chicken AI</b></a>: jeśli masz kartę graficzną NVIDIA z co najmniej 6 GB pamięci, wygeneruje je lokalnie na Twoim komputerze. Tutaj nic za to nie płacisz.';record(current(),text,'(odesłano do aplikacji Chicken AI)');toolsUI();return}
-    const len=text.length;if(S.t<Math.max(1,CHK.cost(len))){ub.remove();ta.value=text;add('model','').innerHTML='Masz za mało tokenów 😢 Zagraj w gry, żeby zdobyć monetki, i wymień je na tokeny w <a href="#sklep"><b>Chicken Shop</b></a>.';return}
+    if(S.t<Math.max(1,CHK.cost(text))){ub.remove();ta.value=text;add('model','').innerHTML='Masz za mało tokenów 😢 Zagraj w gry, żeby zdobyć monetki, i wymień je na tokeny w <a href="#sklep"><b>Chicken Shop</b></a>.';return}
     busy=true;go.disabled=true;lock(true);const cur=current(),wait=add('model','');wait.innerHTML='<div class="ckthink"><img src="img/ck/chicken-ai.png" alt=""><span class="l">Chicken AI myśli</span><i></i><i></i><i></i></div>';box.scrollTop=box.scrollHeight;
     const ty=typer(wait,box);
     try{const msgs=recent([...cur.msgs,{role:'user',text}]);const r=await ask(msgs,p=>{const v=p.progress||0;(wait.querySelector('.l')||wait).textContent=v<1?'Budzę kurczaka… '+Math.round(v*100)+'%':'Chicken AI myśli'},t=>{if(!/^\s*\[/.test(t))ty.push(t)},sysNow(WANTS.test(text)));let out=r.text||'(brak odpowiedzi)';
       const act=CHK.isPro()&&!BOTPAGE&&WANTS.test(text)&&ACT.exec(out);if(act){ty.stop();out=run(act[1].toUpperCase(),(act[2]||'').trim(),text)}
       else if(ACT.test(out))out=out.replace(ACT,'').trim()||'Nie zrozumiałem. Możesz zapytać inaczej?';
-      CHK.pay(len);
+      CHK.pay(text);
       record(cur,text,out);
       await ty.finish(out);wait.innerHTML=md(out)+(r.offline?'<div style="font-size:12px;opacity:.6;margin-top:6px">'+(isMob()?'Mobilny':'WEBLLM')+' · na Twoim urządzeniu</div>':'')}
     catch(e){ty.stop();if(e.message=='LIMIT'){wait.remove();ub.remove();ta.value=text;const u=Date.now()+e.wait*1000;localStorage.setItem('ck_sleep',u);busy=false;lock(false);showSleep(u);box.scrollTop=box.scrollHeight;return}
