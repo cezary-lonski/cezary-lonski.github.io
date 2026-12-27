@@ -162,6 +162,63 @@ const CHK={
 };
 Object.defineProperty(window,'CHK',{value:CHK});
 
+/* ---------- chmura: Chicken Account (Supabase) ----------
+   Zalogowany ma monetki, tokeny, dodatki, Pro, mandat i rekordy na koncie. Zapis w przegladarce zostaje (gry dzialaja bez sieci). */
+const SB_URL='https://ieaxhrpooakjmepexsoh.supabase.co',SB_KEY='sb_publishable_rZYwXV-AIpYTqbZsT-w4nw_fEM-2zmJ',SB_SESSION='sb-ieaxhrpooakjmepexsoh-auth-token';
+const CLOUD=window.top===window&&!BOTPAGE,META='ck_chmura',DOMAIN='@konta.kurczak.lonski.pl';
+let sbp=null,cloudName='',cloudErr='';
+const sb=()=>sbp||(sbp=import('https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/+esm').then(m=>m.createClient(SB_URL,SB_KEY)).catch(e=>{sbp=null;throw e}));
+const meta=()=>{try{return JSON.parse(lget(META))}catch(e){return null}};
+const snapshot=()=>{const o={...S,rec:lget('cpgry')||'{}'};delete o.n;return o};
+function changed(){pill();ls.forEach(f=>f())}
+/* czysta przegladarka, jak u goscia */
+function wipe(){S=NEW();S.m=1;write();try{localStorage.removeItem('cpgry');localStorage.removeItem(META)}catch(e){}}
+async function syncNow(){const db=await sb(),{data:{session}}=await db.auth.getSession();
+  if(!session){cloudName='';return false}
+  cloudName=session.user.email.split('@')[0];
+  const good=mirrored();if(good&&lget(KEY)===good)S=read(parse(good));
+  let m=meta();if(m&&m.uid!==session.user.id){wipe();m=null}
+  const snap=snapshot(),sum=h53(JSON.stringify(snap)),sent=S.c;
+  const{data,error}=await db.rpc('sync_state',{p_state:m&&m.sum===sum?null:snap,p_base:m?m.base:null,p_rev:m?m.rev:null});
+  if(error)throw error;
+  let now;
+  if(data.state){/* konto ma nowszy stan (inne urzadzenie): bierzemy go */
+    if(!m)try{localStorage.setItem('ck_przed_chmura',lget(KEY))}catch(e){}
+    const{rec,...o}=data.state;S={...read(o),n:S.n,c:data.coins};write();try{localStorage.setItem('cpgry',rec||'{}')}catch(e){}
+    now=snapshot();changed();setTimeout(police,0)}
+  else{const d=data.coins-sent;if(d){S.c=Math.max(0,S.c+d);write();changed()}now={...snap,c:data.coins}}
+  localStorage.setItem(META,JSON.stringify({uid:session.user.id,rev:data.rev,base:data.coins,sum:h53(JSON.stringify(now))}));
+  return true}
+/* jedna synchronizacja naraz, takze miedzy kartami (inaczej monety doliczylyby sie dwa razy) */
+let chain=Promise.resolve();
+function sync(){const job=()=>navigator.locks?navigator.locks.request(META,syncNow):syncNow();
+  const p=chain.then(job).then(ok=>{cloudErr='';return ok},e=>{cloudErr='Brak połączenia z chmurą, spróbuję ponownie.';throw e});chain=p.catch(()=>{});return p}
+let due=0;
+function later(){if(!CLOUD||!lget(SB_SESSION))return;clearTimeout(due);due=setTimeout(()=>sync().catch(()=>{}),3000)}
+if(CLOUD){ls.push(later);const tick=()=>{if(lget(SB_SESSION))sync().catch(()=>{})};
+  setTimeout(tick,0);setInterval(tick,30000);document.addEventListener('visibilitychange',tick)}
+/* okienko konta w Chicken Shop: powstaje raz, zeby odswiezanie sklepu nie kasowalo wpisanego hasla */
+function cloudBox(){const box=document.createElement('div');box.className='ckc ckkonto';
+  const el=(t,p)=>Object.assign(document.createElement(t),p);
+  function draw(){box.innerHTML='';box.append(el('b',{textContent:'☁️ Konto w chmurze'}));
+    const msg=el('p',{textContent:cloudErr});msg.setAttribute('role','status');
+    if(lget(SB_SESSION)){const who=el('p',{textContent:cloudName?'Zalogowano: '+cloudName+'. Monetki i rekordy są zapisane na koncie.':'Łączę z kontem…'});
+      const out=el('button',{className:'bt w',textContent:'Wyloguj'});
+      out.onclick=async()=>{out.disabled=true;msg.textContent='Zapisuję…';try{await sync();const db=await sb();await db.auth.signOut({scope:'local'});wipe();location.reload()}
+        catch(e){out.disabled=false;msg.textContent='Nie udało się zapisać stanu, więc nie wylogowuję. Spróbuj za chwilę.'}};
+      box.append(who,out,msg);return}
+    const login=el('input',{placeholder:'login (a-z, 0-9, _)',autocomplete:'username'}),pass=el('input',{type:'password',placeholder:'hasło (min. 8 znaków)',autocomplete:'current-password'});
+    login.setAttribute('aria-label','Login');pass.setAttribute('aria-label','Hasło');
+    const go=up=>async()=>{const name=login.value.trim().toLowerCase();if(!/^[a-z0-9_]{3,20}$/.test(name)||pass.value.length<8){msg.textContent='Login: 3–20 znaków (a-z, 0-9, _), hasło: min. 8 znaków.';return}
+      msg.textContent='Chwila…';try{const db=await sb(),creds={email:name+DOMAIN,password:pass.value};
+        const{data,error}=await(up?db.auth.signUp(creds):db.auth.signInWithPassword(creds));
+        if(error||!data.session){msg.textContent=up?'Nie udało się założyć konta (login może być zajęty albo rejestracja jest jeszcze wyłączona).':'Zły login lub hasło.';return}
+        await sync();location.reload()}
+      catch(e){msg.textContent='Brak połączenia z chmurą.'}};
+    const row=el('div',{className:'pr'});row.append(el('button',{className:'bt',textContent:'Zaloguj',onclick:go(false)}),el('button',{className:'bt w',textContent:'Załóż konto',onclick:go(true)}));
+    box.append(el('p',{textContent:'Załóż konto, a monetki, tokeny, dodatki i rekordy przeniosą się do chmury. Hasła nie da się odzyskać, zapisz je.'}),login,pass,row,msg)}
+  draw();if(CLOUD&&lget(SB_SESSION))sync().then(draw,draw);return box}
+
 /* ---------- ui: pigulka w naglowku i toasty ---------- */
 /* zapis z edytora strony kopiuje tez wstawione style: stara kopie usuwamy, zeby nie nadpisywala nowych */
 document.getElementById('ckcss')?.remove();
@@ -234,6 +291,7 @@ body:has(#lk:not([hidden])) #ckp{margin-right:72px}
 .ckplay.big .ckbarrow{justify-content:center;flex:none}.ckplay.big .stage{width:min(96vw,calc((100vh - 130px)*1.777));max-width:none;flex:none}
 .cktalk{display:flex;gap:8px;width:100%;max-width:760px;margin:8px auto 0;flex:none}.cktalk input{flex:1;min-width:0}
 .cklist{z-index:1050}.ckrows{display:flex;flex-direction:column;gap:6px;max-height:50vh;overflow-y:auto}.ckrows button{flex:none;overflow:hidden;white-space:nowrap;text-overflow:ellipsis;text-align:left}
+.ckkonto{max-width:420px;margin:10px 0}.ckkonto input{box-sizing:border-box;width:100%;margin:4px 0;padding:10px 12px;border:1px solid var(--ln);border-radius:10px;background:var(--card);color:var(--tx);font:600 15px var(--F)}
 .ckchips{display:flex;gap:8px;overflow-x:auto;padding:2px 2px 8px;margin-bottom:4px;scrollbar-width:thin}
 .ckchip{flex:none;display:inline-flex;align-items:center;background:var(--card);border:1.5px solid var(--ln);border-radius:999px;color:var(--tx);font:700 14px var(--F);transition:border-color .15s,background .15s}
 .ckchip:hover{border-color:var(--acc)}.ckchip button{border:0;background:none;color:inherit;font:inherit;cursor:pointer}.ckchip .t{padding:8px 14px;max-width:180px;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
@@ -290,9 +348,9 @@ function operatorBox(){if(!/[?&]add(=|&|$)/i.test(location.search)||window.top!=
 if(document.readyState=='complete')operatorBox();else addEventListener('load',operatorBox);
 
 /* ---------- strona: Chicken Shop ---------- */
-CHK.pageShop=function(m){m.innerHTML='';const w=document.createElement('div');w.className='ckw';m.append(w);
+CHK.pageShop=function(m){m.innerHTML='';const w=document.createElement('div');w.className='ckw';m.append(w);const konto=cloudBox();
   function draw(){w.innerHTML='';const hd=document.createElement('div');hd.className='ckh';hd.innerHTML='<h1>Chicken Shop</h1>';const bal=document.createElement('div');bal.className='ckbal';
-    const a=document.createElement('span');a.append(coinEl(34,'sys'),S.c+' monetek');const b=document.createElement('span');b.append(tokenEl(34),S.t+' tokenów');bal.append(a,b);hd.append(bal);w.append(hd);
+    const a=document.createElement('span');a.append(coinEl(34,'sys'),S.c+' monetek');const b=document.createElement('span');b.append(tokenEl(34),S.t+' tokenów');bal.append(a,b);hd.append(bal);w.append(hd,konto);
     const p=document.createElement('p');p.style.color='var(--mu)';p.textContent='Monetki zdobywasz za wygrane w grach: Łatwy 50, Normalny 100, Trudny 150, HIPER 200. Pierwsze pobranie każdego programu daje 100 tokenów. 5 monetek = 1 token, a 1 token to 10 napisanych słów.';w.append(p);
     const h1=document.createElement('h2');h1.className='cks';h1.append(tokenEl(26),' Chicken tokeny');w.append(h1);const g1=document.createElement('div');g1.className='ckg';
     PACKS.forEach(([t,c])=>{const d=document.createElement('div');d.className='ckc';d.innerHTML='<b>Tokeny: '+t+'</b><p>'+t*PER_TOKEN+' słów do Chicken AI.</p>';const r=document.createElement('div');r.className='pr';
