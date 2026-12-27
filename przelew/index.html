@@ -4,7 +4,7 @@
 body{margin:0;min-height:100vh;display:grid;place-items:center;background:#14151F;color:#f2f2f7;font:600 16px/1.5 Nunito,"Segoe UI",sans-serif}
 main{width:min(360px,92vw);background:#1C1D2B;border:1px solid #2f3048;border-radius:16px;padding:24px;text-align:center}
 button{width:100%;margin:6px 0;padding:12px;border-radius:10px;border:2px solid transparent;font:inherit;background:#8C6BFF;color:#fff;cursor:pointer}
-button.on{border-color:#ffcc66}a{color:#b9a6ff}#msg{min-height:1.5em;color:#ffcc66}
+input{width:100%;box-sizing:border-box;padding:11px;border-radius:10px;border:1px solid #2f3048;background:#24253A;color:inherit;font:inherit;text-align:center}button.on{border-color:#ffcc66}a{color:#b9a6ff}#msg{min-height:1.5em;color:#ffcc66}
 </style></head><body>
 <main>
   <h1>🪙 Przelew</h1>
@@ -15,6 +15,11 @@ button.on{border-color:#ffcc66}a{color:#b9a6ff}#msg{min-height:1.5em;color:#ffcc
     <button data-plan="pro" data-price="100">Pro · 100 🪙</button>
     <button data-plan="max" data-price="250">Max · 250 🪙</button>
     <button data-plan="ultra" data-price="600">Ultra · 600 🪙</button>
+    <form id="code-form">
+      <p>Wpisz ID przelewu:</p>
+      <input id="code" autocomplete="off" required maxlength="60" placeholder="ID przelewu">
+      <button>Odbierz przelew</button>
+    </form>
   </div>
   <p id="msg" role="status"></p>
 </main>
@@ -48,6 +53,13 @@ document.querySelectorAll('[data-plan]').forEach(b => {
     show();
   };
 });
+$('code-form').onsubmit = async e => {
+  e.preventDefault();
+  const { data, error } = await db.rpc('przelew_id', { kod: $('code').value });
+  $('msg').textContent = error ? error.message : `Przelew przyjęty: +${data} monetek 🐔`;
+  if (!error) $('code').value = '';
+  show();
+};
 show();
 </script>
 </body></html>
