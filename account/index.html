@@ -16,7 +16,7 @@ input{background:#24253A;color:inherit}button{background:#8C6BFF;color:#fff;bord
     <button value="up">Załóż konto</button>
     <small>Hasła nie da się odzyskać mailem, zapisz je.</small>
   </form>
-  <div id="me" hidden><h2 id="name"></h2><p>🪙 <span id="coins"></span> monet · 🥚 <span id="eggs"></span> jajek</p><p><small id="id"></small></p><button id="out">Wyloguj</button></div>
+  <div id="me" hidden><h2 id="name"></h2><p>🪙 <span id="coins"></span> monetek</p><p><a href="/przelew/" style="color:#b9a6ff">Kup plan za monetki</a></p><p><small id="id"></small></p><button id="out">Wyloguj</button></div>
   <p id="msg" role="status"></p>
 </main>
 <script type="module">
@@ -29,11 +29,10 @@ async function show() {
   $('form').hidden = !!session;
   $('me').hidden = !session;
   if (!session) return;
-  const { data, error } = await db.from('profiles').select('login,coins,eggs,id').single();
+  const { data, error } = await db.from('profiles').select('login,coins,id').single();
   if (error) { $('msg').textContent = 'Nie udało się pobrać konta.'; return; }
   $('name').textContent = data.login;
   $('coins').textContent = data.coins;
-  $('eggs').textContent = data.eggs;
   $('id').textContent = 'ID: ' + data.id;
 }
 
