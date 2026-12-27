@@ -1,0 +1,57 @@
+<!DOCTYPE html>
+<html lang="pl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Chicken Account</title>
+<style>
+body{margin:0;min-height:100vh;display:grid;place-items:center;background:#14151F;color:#f2f2f7;font:600 16px/1.5 Nunito,"Segoe UI",sans-serif}
+main{width:min(340px,92vw);background:#1C1D2B;border:1px solid #2f3048;border-radius:16px;padding:24px;text-align:center}
+input,button{width:100%;box-sizing:border-box;margin:6px 0;padding:11px 14px;border-radius:10px;border:1px solid #2f3048;font:inherit}
+input{background:#24253A;color:inherit}button{background:#8C6BFF;color:#fff;border:0;cursor:pointer}
+#msg{min-height:1.5em;color:#ffcc66}
+</style></head><body>
+<main>
+  <h1>🐔 Chicken Account</h1>
+  <form id="form">
+    <input id="login" placeholder="login (a-z, 0-9, _)" autocomplete="username" required pattern="[a-z0-9_]{3,20}">
+    <input id="pass" type="password" placeholder="hasło (min. 8 znaków)" autocomplete="current-password" required minlength="8">
+    <button value="in">Zaloguj</button>
+    <button value="up">Załóż konto</button>
+    <small>Hasła nie da się odzyskać mailem, zapisz je.</small>
+  </form>
+  <div id="me" hidden><h2 id="name"></h2><p>🪙 <span id="coins"></span> monet · 🥚 <span id="eggs"></span> jajek</p><p><small id="id"></small></p><button id="out">Wyloguj</button></div>
+  <p id="msg" role="status"></p>
+</main>
+<script type="module">
+import { createClient } from 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/+esm';
+const db = createClient('https://ieaxhrpooakjmepexsoh.supabase.co', 'sb_publishable_rZYwXV-AIpYTqbZsT-w4nw_fEM-2zmJ');
+const $ = id => document.getElementById(id);
+
+async function show() {
+  const { data: { session } } = await db.auth.getSession();
+  $('form').hidden = !!session;
+  $('me').hidden = !session;
+  if (!session) return;
+  const { data, error } = await db.from('profiles').select('login,coins,eggs,id').single();
+  if (error) { $('msg').textContent = 'Nie udało się pobrać konta.'; return; }
+  $('name').textContent = data.login;
+  $('coins').textContent = data.coins;
+  $('eggs').textContent = data.eggs;
+  $('id').textContent = 'ID: ' + data.id;
+}
+
+$('form').onsubmit = async e => {
+  e.preventDefault();
+  const creds = { email: $('login').value + '@konta.kurczak.lonski.pl', password: $('pass').value };
+  $('msg').textContent = 'Chwila…';
+  const { error } = e.submitter.value === 'up' ? await db.auth.signUp(creds) : await db.auth.signInWithPassword(creds);
+  const why = {
+    user_already_exists: 'Ten login jest już zajęty.',
+    invalid_credentials: 'Zły login lub hasło.',
+    over_email_send_rate_limit: 'Serwer próbuje wysłać e-mail: trzeba wyłączyć „Confirm email” w Supabase.',
+  };
+  $('msg').textContent = !error ? '' : why[error.code] || 'Błąd: ' + error.message;
+  if (!error) $('pass').value = '';
+  show();
+};
+$('out').onclick = async () => { await db.auth.signOut(); show(); };
+show();
+</script>
+</body></html>
