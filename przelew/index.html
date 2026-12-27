@@ -4,22 +4,25 @@
 body{margin:0;min-height:100vh;display:grid;place-items:center;background:#14151F;color:#f2f2f7;font:600 16px/1.5 Nunito,"Segoe UI",sans-serif}
 main{width:min(360px,92vw);background:#1C1D2B;border:1px solid #2f3048;border-radius:16px;padding:24px;text-align:center}
 button{width:100%;margin:6px 0;padding:12px;border-radius:10px;border:2px solid transparent;font:inherit;background:#8C6BFF;color:#fff;cursor:pointer}
-input{width:100%;box-sizing:border-box;padding:11px;border-radius:10px;border:1px solid #2f3048;background:#24253A;color:inherit;font:inherit;text-align:center}button.on{border-color:#ffcc66}a{color:#b9a6ff}#msg{min-height:1.5em;color:#ffcc66}
+input{width:100%;box-sizing:border-box;padding:11px;border-radius:10px;border:1px solid #2f3048;background:#24253A;color:inherit;font:inherit;text-align:center}.row{display:flex;gap:6px}#code{font:700 22px Consolas,monospace;background:#24253A;border-radius:10px;padding:12px;user-select:all}small{display:block;opacity:.75}a{color:#b9a6ff}#msg{min-height:1.5em;color:#ffcc66}
 </style></head><body>
 <main>
   <h1>🪙 Przelew</h1>
   <p id="guest" hidden><a href="/account/">Zaloguj się na Chicken Account</a>, a potem wróć tutaj.</p>
   <div id="pay" hidden>
-    <p><b id="name"></b><br>Masz <b id="coins"></b> monetek · plan <b id="plan"></b></p>
-    <p>Plan Chicken AI na 7 dni:</p>
-    <button data-plan="pro" data-price="100">Pro · 100 🪙</button>
-    <button data-plan="max" data-price="250">Max · 250 🪙</button>
-    <button data-plan="ultra" data-price="600">Ultra · 600 🪙</button>
-    <form id="code-form">
-      <p>Wpisz ID przelewu:</p>
-      <input id="code" autocomplete="off" required maxlength="60" placeholder="ID przelewu">
-      <button>Odbierz przelew</button>
+    <p><b id="name"></b><br>Masz <b id="coins"></b> monetek</p>
+    <form id="send">
+      <p>Wybierz kwotę:</p>
+      <div class="row"><button type="button" data-amount="100">100</button><button type="button" data-amount="250">250</button><button type="button" data-amount="600">600</button></div>
+      <input id="amount" type="number" min="1" max="10000" value="100" required aria-label="Kwota">
+      <button>Przelew 🪙</button>
     </form>
+    <div id="done" hidden>
+      <p><b>Kod przelewu</b>: wklej go do aplikacji od Chicken Studio Games jako walutę i kliknij „Zapłać” w aplikacji.</p>
+      <p id="code"></p>
+      <button id="copy" type="button">Kopiuj kod</button>
+      <small>Kod działa 15 minut i tylko raz. Monetki zejdą z konta dopiero po akceptacji w aplikacji. Nie pokazuj go nikomu.</small>
+    </div>
   </div>
   <p id="msg" role="status"></p>
 </main>
@@ -27,39 +30,29 @@ input{width:100%;box-sizing:border-box;padding:11px;border-radius:10px;border:1p
 import { createClient } from 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/+esm';
 const db = createClient('https://ieaxhrpooakjmepexsoh.supabase.co', 'sb_publishable_rZYwXV-AIpYTqbZsT-w4nw_fEM-2zmJ');
 const $ = id => document.getElementById(id);
-const wanted = new URLSearchParams(location.search).get('plan');
 
 async function show() {
   const { data: { session } } = await db.auth.getSession();
   $('guest').hidden = !!session;
   $('pay').hidden = !session;
   if (!session) return;
-  const { data, error } = await db.from('profiles').select('login,coins,plan,plan_until').single();
+  const { data, error } = await db.from('profiles').select('login,coins').single();
   if (error) { $('msg').textContent = 'Nie udało się pobrać konta.'; return; }
-  const active = data.plan !== 'free' && new Date(data.plan_until) > new Date();
   $('name').textContent = data.login;
   $('coins').textContent = data.coins;
-  $('plan').textContent = active ? data.plan.toUpperCase() + ' do ' + new Date(data.plan_until).toLocaleDateString('pl') : 'FREE';
 }
 
-document.querySelectorAll('[data-plan]').forEach(b => {
-  b.classList.toggle('on', b.dataset.plan === wanted);
-  b.onclick = async () => {
-    if (!confirm(`Przelać ${b.dataset.price} monetek za plan ${b.dataset.plan.toUpperCase()} na 7 dni?`)) return;
-    b.disabled = true;
-    const { error } = await db.rpc('kup_plan', { nowy: b.dataset.plan });
-    $('msg').textContent = error ? error.message : 'Przelew przyjęty! 🐔 Wróć do aplikacji.';
-    b.disabled = false;
-    show();
-  };
-});
-$('code-form').onsubmit = async e => {
+document.querySelectorAll('[data-amount]').forEach(b => b.onclick = () => $('amount').value = b.dataset.amount);
+$('send').onsubmit = async e => {
   e.preventDefault();
-  const { data, error } = await db.rpc('przelew_id', { kod: $('code').value });
-  $('msg').textContent = error ? error.message : `Przelew przyjęty: +${data} monetek 🐔`;
-  if (!error) $('code').value = '';
+  const { data, error } = await db.rpc('nowy_przelew', { kwota: Number($('amount').value) });
+  $('msg').textContent = error ? error.message : '';
+  $('done').hidden = !!error;
+  if (!error) $('code').textContent = data;
   show();
 };
+$('copy').onclick = async () => { await navigator.clipboard.writeText($('code').textContent); $('msg').textContent = 'Skopiowane!'; };
+addEventListener('focus', show);
 show();
 </script>
 </body></html>
