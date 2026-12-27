@@ -218,6 +218,21 @@ function cloudBox(){const box=document.createElement('div');box.className='ckc c
     const row=el('div',{className:'pr'});row.append(el('button',{className:'bt',textContent:'Zaloguj',onclick:go(false)}),el('button',{className:'bt w',textContent:'Załóż konto',onclick:go(true)}));
     box.append(el('p',{textContent:'Załóż konto, a monetki, tokeny, dodatki i rekordy przeniosą się do chmury. Hasła nie da się odzyskać, zapisz je.'}),login,pass,row,msg)}
   draw();if(CLOUD&&lget(SB_SESSION))sync().then(draw,draw);return box}
+/* profil w lewym gornym rogu i pytanie o konto przy pierwszym wejsciu; GUEST = wybral gre bez konta */
+const GUEST='ck_gosc';
+const userName=()=>{try{return JSON.parse(lget(SB_SESSION)).user.email.split('@')[0]}catch(e){return''}};
+function accountWindow(){document.getElementById('ckprofw')?.remove();const inAcc=!!lget(SB_SESSION);
+  const ov=document.createElement('div');ov.id='ckprofw';ov.className='ckov';const col=document.createElement('div');col.className='ckprofc';
+  const close=()=>{if(!lget(SB_SESSION))try{localStorage.setItem(GUEST,'1')}catch(e){}ov.remove()};
+  const b=document.createElement('button');b.className='bt w';b.textContent=inAcc?'Zamknij':'Graj jako gość';b.onclick=close;
+  col.append(cloudBox(),b);ov.append(col);ov.onclick=e=>{if(e.target==ov)close()};document.body.append(ov)}
+function profileUI(){const mb=document.getElementById('mb');if(!mb||!CLOUD)return;
+  document.getElementById('ckprof')?.remove();document.getElementById('ckprofw')?.remove();
+  const b=document.createElement('button');b.id='ckprof';b.className='bt w';const name=userName();
+  b.textContent='👤 '+(name||'Gość');b.setAttribute('aria-label',name?'Profil: '+name:'Profil: zaloguj się');b.onclick=accountWindow;mb.after(b);
+  /* pierwsze wejscie (nie przy przesluchaniu, edycji ani stronie operatora) */
+  if(!name&&!lget(GUEST)&&!S.arr&&!/[?&](add|edit)(=|&|$)/i.test(location.search))accountWindow()}
+if(document.readyState=='loading')document.addEventListener('DOMContentLoaded',profileUI,{once:true});else setTimeout(profileUI,0);
 
 /* ---------- ui: pigulka w naglowku i toasty ---------- */
 /* zapis z edytora strony kopiuje tez wstawione style: stara kopie usuwamy, zeby nie nadpisywala nowych */
@@ -291,7 +306,7 @@ body:has(#lk:not([hidden])) #ckp{margin-right:72px}
 .ckplay.big .ckbarrow{justify-content:center;flex:none}.ckplay.big .stage{width:min(96vw,calc((100vh - 130px)*1.777));max-width:none;flex:none}
 .cktalk{display:flex;gap:8px;width:100%;max-width:760px;margin:8px auto 0;flex:none}.cktalk input{flex:1;min-width:0}
 .cklist{z-index:1050}.ckrows{display:flex;flex-direction:column;gap:6px;max-height:50vh;overflow-y:auto}.ckrows button{flex:none;overflow:hidden;white-space:nowrap;text-overflow:ellipsis;text-align:left}
-.ckkonto{max-width:420px;margin:10px 0}.ckkonto input{box-sizing:border-box;width:100%;margin:4px 0;padding:10px 12px;border:1px solid var(--ln);border-radius:10px;background:var(--card);color:var(--tx);font:600 15px var(--F)}
+.ckkonto{max-width:420px;margin:10px 0}#ckprof{white-space:nowrap;max-width:40vw;overflow:hidden;text-overflow:ellipsis}#ckprofw{z-index:1050}.ckprofc{width:100%;max-width:360px;max-height:100%;overflow-y:auto;display:flex;flex-direction:column;gap:8px}.ckprofc .ckkonto{margin:0;background:var(--card)}.ckkonto input{box-sizing:border-box;width:100%;margin:4px 0;padding:10px 12px;border:1px solid var(--ln);border-radius:10px;background:var(--card);color:var(--tx);font:600 15px var(--F)}
 .ckchips{display:flex;gap:8px;overflow-x:auto;padding:2px 2px 8px;margin-bottom:4px;scrollbar-width:thin}
 .ckchip{flex:none;display:inline-flex;align-items:center;background:var(--card);border:1.5px solid var(--ln);border-radius:999px;color:var(--tx);font:700 14px var(--F);transition:border-color .15s,background .15s}
 .ckchip:hover{border-color:var(--acc)}.ckchip button{border:0;background:none;color:inherit;font:inherit;cursor:pointer}.ckchip .t{padding:8px 14px;max-width:180px;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
