@@ -31,13 +31,14 @@ function pad(c,k,o){o=o||{};if(!(matchMedia('(pointer:coarse)').matches||'ontouc
   const w=document.createElement('div');w.className='gpad';
   w.style.cssText='display:flex;justify-content:space-between;align-items:center;max-width:960px;margin:10px auto 0;padding:0 8px;touch-action:none;user-select:none;-webkit-user-select:none';
   const base=document.createElement('div'),kn=document.createElement('div');
-  base.style.cssText='position:relative;width:132px;height:132px;border-radius:50%;background:radial-gradient(circle,#fff 0,#FFF3C4 70%,#F5C518 100%);border:3px solid '+OUT+';box-shadow:0 4px 0 '+OUT+';touch-action:none';
-  kn.style.cssText='position:absolute;left:50%;top:50%;width:58px;height:58px;margin:-29px 0 0 -29px;border-radius:50%;background:radial-gradient(circle at 35% 30%,#FFE680,#F5C518 60%,#D9A800);border:3px solid '+OUT+';box-shadow:0 3px 0 '+OUT+';pointer-events:none;transition:transform .08s';
+  base.style.cssText='position:relative;width:132px;height:132px;border-radius:50%;background:rgba(27,27,38,.55);border:3px solid rgba(255,255,255,.75);box-shadow:0 4px 14px rgba(0,0,0,.35);touch-action:none;flex:none';
+  for(const[t,s]of[['▲','left:50%;top:6px;transform:translateX(-50%)'],['▼','left:50%;bottom:6px;transform:translateX(-50%)'],['◀','left:9px;top:50%;transform:translateY(-50%)'],['▶','right:9px;top:50%;transform:translateY(-50%)']]){const a=document.createElement('span');a.textContent=t+'\uFE0E';a.style.cssText='position:absolute;'+s+';color:rgba(255,255,255,.8);font:14px/1 system-ui,sans-serif;pointer-events:none';base.append(a)}
+  kn.style.cssText='position:absolute;left:50%;top:50%;width:64px;height:64px;margin:-32px 0 0 -32px;border-radius:50%;background:radial-gradient(circle at 35% 30%,#FFE680,#F5C518 60%,#D9A800);border:3px solid '+OUT+';box-shadow:0 3px 0 '+OUT+';pointer-events:none;transition:transform .08s';
   base.append(kn);w.append(base);
   const D=['ArrowLeft','ArrowRight','ArrowUp','ArrowDown'],set=(a)=>D.forEach(d=>{const v=a.includes(d)?1:0;if(v&&!k[d])k._h[d]=1;k[d]=v});
-  let id=null;const mv=e=>{const r=base.getBoundingClientRect(),R=r.width/2;let x=e.clientX-r.left-R,y=e.clientY-r.top-R;const l=Math.hypot(x,y),m=R*.62;if(l>m){x*=m/l;y*=m/l}
+  let id=null;const mv=e=>{const r=base.getBoundingClientRect(),R=r.width/2;let x=e.clientX-r.left-R,y=e.clientY-r.top-R;const l=Math.hypot(x,y),m=R*.55;if(l>m){x*=m/l;y*=m/l}
     kn.style.transform='translate('+x+'px,'+y+'px)';const nx=x/m,ny=y/m,a=[];
-    if(Math.hypot(nx,ny)>.3){if(o.four){if(Math.abs(nx)>Math.abs(ny))a.push(nx<0?D[0]:D[1]);else a.push(ny<0?D[2]:D[3])}else{if(nx<-.38)a.push(D[0]);if(nx>.38)a.push(D[1]);if(ny<-.38)a.push(D[2]);if(ny>.38)a.push(D[3])}}set(a)};
+    if(Math.hypot(nx,ny)>.22){if(o.four){if(Math.abs(nx)>Math.abs(ny))a.push(nx<0?D[0]:D[1]);else a.push(ny<0?D[2]:D[3])}else{if(nx<-.38)a.push(D[0]);if(nx>.38)a.push(D[1]);if(ny<-.38)a.push(D[2]);if(ny>.38)a.push(D[3])}}set(a)};
   const tm=e=>{if(id!==null&&e.cancelable)e.preventDefault()},mw=e=>{if(e.pointerId===id)mv(e)},uw=e=>{if(e.pointerId===id){removeEventListener('pointermove',mw);removeEventListener('pointerup',uw);removeEventListener('pointercancel',uw);up(e)}};base.addEventListener('touchmove',tm,{passive:false});addEventListener('touchmove',tm,{passive:false});
   base.addEventListener('pointerdown',e=>{e.preventDefault();id=e.pointerId;try{base.setPointerCapture(id)}catch(_){}kn.style.transition='none';mv(e);addEventListener('pointermove',mw);addEventListener('pointerup',uw);addEventListener('pointercancel',uw)});
 
