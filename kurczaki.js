@@ -206,7 +206,9 @@ function cloudBox(){const box=document.createElement('div');box.className='ckc c
       const out=el('button',{className:'bt w',textContent:'Wyloguj'});
       out.onclick=async()=>{out.disabled=true;msg.textContent='Zapisuję…';try{await sync();const db=await sb();await db.auth.signOut({scope:'local'});wipe();location.reload()}
         catch(e){out.disabled=false;msg.textContent='Nie udało się zapisać stanu, więc nie wylogowuję. Spróbuj za chwilę.'}};
-      box.append(who,out,msg);return}
+      /* przelew do aplikacji od razu w oknie profilu */
+      const pay=el('iframe',{src:'przelew/',title:'Przelew do aplikacji'});pay.style.cssText='width:100%;height:520px;border:0;border-radius:12px;margin:8px 0';
+      box.append(who,pay,out,msg);return}
     const login=el('input',{placeholder:'login (a-z, 0-9, _)',autocomplete:'username'}),pass=el('input',{type:'password',placeholder:'hasło (min. 8 znaków)',autocomplete:'current-password'});
     login.setAttribute('aria-label','Login');pass.setAttribute('aria-label','Hasło');
     const go=up=>async()=>{const name=login.value.trim().toLowerCase();if(!/^[a-z0-9_]{3,20}$/.test(name)||pass.value.length<8){msg.textContent='Login: 3–20 znaków (a-z, 0-9, _), hasło: min. 8 znaków.';return}
