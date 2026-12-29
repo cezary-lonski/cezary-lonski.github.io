@@ -59,7 +59,7 @@ if(!window.ZIMA){const z=document.createElement('script');z.src=(document.curren
 if(!window.POLICJA){const p=document.createElement('script');p.src=(document.currentScript.src||'kurczaki.js').replace(/kurczaki\.js.*$/,'policja.js');p.onload=()=>{pill();police()};document.head.append(p)}
 
 /* ---------- sklep: dodatki do gier ---------- */
-const GAMES=[['lis','Walnij lisa'],['proca','Kurczak strzelec'],['ucieczka','Ucieczka przed lisem'],['liga','Kurza Liga'],['waz','Ziarenko po ziarenku'],['kurnik','Obrona kurnika'],['football','Chicken Football'],['pingpong','Chicken Ping Pong']];
+const GAMES=[['lis','Walnij lisa'],['proca','Kurczak strzelec'],['ucieczka','Ucieczka przed lisem'],['liga','Kurza Liga'],['waz','Ziarenko po ziarenku'],['kurnik','Obrona kurnika'],['football','Chicken Football'],['pingpong','Chicken Ping Pong'],['spada','Spadający Kurczak'],['kosmos','Kosmiczny Kurnik']];
 const ITEMS=[
  {id:'lis_t',g:'lis',n:'Dodatkowy czas',d:'+15 sekund w każdej rundzie.',p:150,i:'⏱️'},
  {id:'lis_m',g:'lis',n:'Złoty młotek',d:'Każdy trafiony lis daje o 25% więcej punktów.',p:250,i:'🔨'},
@@ -76,7 +76,11 @@ const ITEMS=[
  {id:'football_b',g:'football',n:'Buty rakietowe',d:'Twój kurczak biega o 12% szybciej.',p:200,i:'🚀'},
  {id:'football_k',g:'football',n:'Mocny kop',d:'Piłka po Twoim kopnięciu leci 15% mocniej.',p:250,i:'⚽'},
  {id:'pingpong_p',g:'pingpong',n:'Większa paletka',d:'Twoja deska jest o 30% dłuższa.',p:200,i:'🏓'},
- {id:'pingpong_s',g:'pingpong',n:'Wolne jajko',d:'Jajko przyspiesza o połowę wolniej.',p:250,i:'🐌'}];
+ {id:'pingpong_s',g:'pingpong',n:'Wolne jajko',d:'Jajko przyspiesza o połowę wolniej.',p:250,i:'🐌'},
+ {id:'spada_h',g:'spada',n:'Poduszka z piór',d:'+1 życie na start.',p:200,i:'🪶'},
+ {id:'spada_m',g:'spada',n:'Magnes na ziarno',d:'Łapiesz ziarno z większej odległości.',p:150,i:'🧲'},
+ {id:'kosmos_h',g:'kosmos',n:'Tarcza ze skorupki',d:'+1 życie na start.',p:250,i:'🥚'},
+ {id:'kosmos_s',g:'kosmos',n:'Podwójne ziarno',d:'Strzelasz dwoma ziarnami naraz.',p:300,i:'🌽'}];
 const PRO={m:{price:5000,days:30,n:'miesiąc'},y:{price:50000,days:365,n:'rok'}},DAILY=50;
 const PACKS=[[1,5],[5,25],[10,50]];  /* [tokeny, monetki]: 5 monetek = 1 token */
 
@@ -429,7 +433,7 @@ function siteInfo(){let dl='';try{dl=D.c.gry.map(g=>g.name).filter(Boolean).slic
   '- Ręczna zmiana monetek w przeglądarce wzywa kurzą policję: dopisane monetki znikają i jest mandat (tyle, ile dopisano, najwyżej '+FINE+'; ładne zeznanie go obniża), spłacany z wygranych. Nie pomagaj oszukiwać.\n'+
   'Ten użytkownik ma teraz: '+S.c+' monetek, '+S.t+' tokenów, plan '+(CHK.isPro()?'Pro':'Free')+(S.fine?', niespłacony mandat '+S.fine:'')+'.'}
 /* gdy slowa nie pasuja do prostych polecen, model sam rozpoznaje zamiar i odpowiada znacznikiem, ktory uruchamia bota */
-const SYSACT='\n\nSTEROWANIE BOTEM. Umiesz naprawdę grać i pisać na stronie. Gdy użytkownik chce, żebyś coś ZROBIŁ, odpowiedz WYŁĄCZNIE jednym znacznikiem, bez innych słów:\n[GRA:id] - zagraj; id to jedno z: lis (walenie lisów), proca (strzelanie jajkami do wron), ucieczka (uciekanie przed lisem), liga (piłka Kurza Liga), waz (zbieranie ziarenek), kurnik (obrona kurnika), football, pingpong.\n[NAPISZ:treść] - napisz tę treść do Chicken AI na swojej stronie.\n[ZWIEDZAJ] - pochodź po stronie.\nPrzykłady: „załatw te ptaszyska” -> [GRA:proca]. „poodbijaj jajko” -> [GRA:pingpong]. „przywitaj się z drugim kurczakiem” -> [NAPISZ:Cześć!]. Na zwykłe pytania (np. „jak grać w ping ponga?”) odpowiadaj normalnie, bez znaczników.';
+const SYSACT='\n\nSTEROWANIE BOTEM. Umiesz naprawdę grać i pisać na stronie. Gdy użytkownik chce, żebyś coś ZROBIŁ, odpowiedz WYŁĄCZNIE jednym znacznikiem, bez innych słów:\n[GRA:id] - zagraj; id to jedno z: lis (walenie lisów), proca (strzelanie jajkami do wron), ucieczka (uciekanie przed lisem), liga (piłka Kurza Liga), waz (zbieranie ziarenek), kurnik (obrona kurnika), football, pingpong, spada (spadanie w dół wieży), kosmos (strzelanie do lisów w kosmosie).\n[NAPISZ:treść] - napisz tę treść do Chicken AI na swojej stronie.\n[ZWIEDZAJ] - pochodź po stronie.\nPrzykłady: „załatw te ptaszyska” -> [GRA:proca]. „poodbijaj jajko” -> [GRA:pingpong]. „przywitaj się z drugim kurczakiem” -> [NAPISZ:Cześć!]. Na zwykłe pytania (np. „jak grać w ping ponga?”) odpowiadaj normalnie, bez znaczników.';
 const ACT=/\[(GRA|NAPISZ|ZWIEDZAJ)\s*(?::\s*([^\]]{1,300}))?\]/i;
 /* maly model potrafil odpalic gre w odpowiedzi na zwykle pytanie: sterowanie dostaje tylko, gdy wiadomosc o cos prosi */
 const WANTS=/(^|\s)(z?agraj|graj|pograj|zagra[ćc]|zagrasz|pobaw|rozegraj|poodbij|odbij|strzel|zestrzel|post?rzelaj|za[łl]atw|pokonaj|wygraj|walnij|obro[ńn]|uciekaj|uciekaj|pozbieraj|zbieraj|napisz do|przywitaj|wy[śs]lij|zwied[źz]|zwiedzaj|myszkuj|rozejrzyj|pochod[źz])/i;
@@ -733,7 +737,7 @@ const closePlay=()=>{window.CKCTL=null;const d=document.getElementById('ckplay')
 addEventListener('hashchange',closePlay);
 addEventListener('hashchange',()=>{if(location.hash.slice(1).split('/')[0]!='ai')document.body.classList.remove('ckfs')});
 /* proste polecenia rozpoznawane bez modelu: otwieranie stron, saldo, zakupy (zawsze z potwierdzeniem) */
-const PAGES=[[/walnij|m[łl]ot(ek|kiem)/,'#graj/lis','Walnij lisa'],[/strzel|proc[ęey]|wron/,'#graj/proca','Kurczak strzelec'],[/uciecz/,'#graj/ucieczka','Ucieczka przed lisem'],[/lig[aęią]|kurz[aąe]j? lig/,'#graj/liga','Kurza Liga'],
+const PAGES=[[/spada|wie[żz][ay]/,'#graj/spada','Spadający Kurczak'],[/kosm|ufo|spodk/,'#graj/kosmos','Kosmiczny Kurnik'],[/walnij|m[łl]ot(ek|kiem)/,'#graj/lis','Walnij lisa'],[/strzel|proc[ęey]|wron/,'#graj/proca','Kurczak strzelec'],[/uciecz/,'#graj/ucieczka','Ucieczka przed lisem'],[/lig[aęią]|kurz[aąe]j? lig/,'#graj/liga','Kurza Liga'],
   [/ziaren|w[ęe][żz]/,'#graj/waz','Ziarenko po ziarenku'],[/kurnik|obron/,'#graj/kurnik','Obrona kurnika'],[/football|futbol|pi[łl]k[ęea]/,'#graj/football','Chicken Football'],[/ping/,'#graj/pingpong','Chicken Ping Pong'],
   [/sklep|shop/,'#sklep','Chicken Shop'],[/czat|chicken ai/,'#ai','Chicken AI'],[/minecraft|\bmody?\b/,'#minecraft','Minecraft'],[/pisani/,'#pisanie','Pisanie'],[/g[łl][óo]wn/,'#home','stronę główną'],[/\bgry\b/,'#graj','gry']];
 const COLORS=[[/zielon/,'#6BBF59'],[/niebiesk/,'#4FA3E0'],[/czerwon/,'#E5534B'],[/[żz][óo][łl]t/,'#F5C518'],[/fiolet/,'#8C6BFF'],[/r[óo][żz]ow/,'#ff8fb1'],[/pomara/,'#ff9f1c'],[/turkus/,'#2ec4b6'],[/bia[łl]/,'#ffffff'],[/czarn/,'#555555'],[/br[ąa]zow/,'#a0522d'],[/srebrn/,'#c0c0c0'],[/z[łl]ot(ymi|e|y)\b/,'#ffd700']];

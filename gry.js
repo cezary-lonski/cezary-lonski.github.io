@@ -996,6 +996,136 @@ function pingpong(box,ctl){
     if(st=='end')panel(g,sc[0]>sc[1]?'Wygrana! 🏆':'Bot wygrał',['Wynik: Ty '+sc[0]+' : '+sc[1]+' Bot · poziom '+LV[lv].n,'Najdłuższa wymiana: '+maxR+' (rekord '+bests[lv]+')'],'Kliknij, żeby wrócić do wyboru poziomu')});
 }
 
+/* ---------- Spadajacy Kurczak: w dol starej wiezy na ziarno ---------- */
+function spada(box,ctl){const c=mk(box),g=c.getContext('2d'),k=keys();pad(c,k,{b:[['Space','🪶']]});
+  const L=180,R=780,CY=170,RD=21,GOAL=[100,250,500,1000];
+  let st='menu',T=0,dead=0,p={},B,x,m,hp,grain,en,inv,paid,Y,beams,dots,last,ptr=null,hold=false,fx,best=ST.get('spadaB',0),msg='',msgT=0;
+  const cl=(v,a,b)=>v<a?a:v>b?b:v,speed=()=>cl(190+m*.55,190,440);
+  function add(y){const w=Math.max(130,210-m*.12),reach=420*(250/speed())*.6;
+    last=cl(last+(Math.random()*2-1)*reach,L+w/2+8,R-w/2-8);
+    beams.push({y,gx:last,w,done:false,broken:false,rake:Math.random()<.3});
+    if(Math.random()<.75)dots.push({y:y+110+Math.random()*40,x:cl(last+(Math.random()*160-80),L+30,R-30),gold:Math.random()<.08,got:false})}
+  function start(){B=CKU('spada');x=480;m=0;hp=3+(B.spada_h?1:0);grain=0;en=1;inv=0;paid=-1;Y=0;beams=[];dots=[];fx=[];last=480;ptr=null;msg='';msgT=0;
+    for(let i=0;i<3;i++)add(470+i*250);st='play';dead=0}
+  function end(){st='end';dead=0;if(m>best){best=Math.floor(m);ST.set('spadaB',best)}}
+  function hurt(){hp--;inv=1.3;fx.push({s:'Auć!',t:0});if(hp<=0)end()}
+  function step(dt){let dir=(k.ArrowRight||k.KeyD?1:0)-(k.ArrowLeft||k.KeyA?1:0);
+    let flap=!!(k.Space||k.ArrowUp||k.KeyW||hold);
+    if(AUTO(ctl)){const b=beams.find(b=>!b.done&&!b.broken);dir=0;if(b){const d=b.gx-x;if(Math.abs(d)>8)x+=Math.sign(d)*Math.min(Math.abs(d),420*dt);flap=Math.abs(d)>b.w/2-RD&&b.y-CY<130}else flap=false}
+    else if(dir)x+=dir*420*dt;else if(ptr!=null){const d=ptr-x;x+=Math.sign(d)*Math.min(Math.abs(d),420*dt)}
+    x=cl(x,L+RD,R-RD);
+    flap=flap&&en>.02;en=cl(en+(flap?-.55:.22)*dt,0,1);
+    const v=speed()*(flap?.45:1);Y+=v*dt;m+=v*dt/45;if(inv>0)inv-=dt;
+    beams.forEach(b=>{b.y-=v*dt;
+      if(!b.done&&!b.broken&&Math.abs(b.y-CY)<RD+9&&inv<=0&&(x-RD*.7<b.gx-b.w/2||x+RD*.7>b.gx+b.w/2)){b.broken=true;hurt()}
+      if(!b.done&&b.y<CY-RD-9)b.done=true});
+    dots.forEach(d=>{d.y-=v*dt;const rr2=B.spada_m?90:34;
+      if(!d.got&&Math.hypot(d.x-x,d.y-CY)<rr2){d.got=true;grain+=d.gold?5:1;en=cl(en+(d.gold?.5:.12),0,1);if(d.gold)fx.push({s:'Złote ziarno +5',t:0})}});
+    beams=beams.filter(b=>b.y>-40);dots=dots.filter(d=>d.y>-30&&!d.got);
+    while(beams.length<4)add(beams[beams.length-1].y+250);
+    if(st=='play'){const t=paid+1;if(t<4&&m>=GOAL[t]){fx.push({s:GOAL[t]+' metrów!',t:0});paid=CKP('spada',t,paid,'Spadający Kurczak: '+GOAL[t]+' m')}}}
+  c.addEventListener('pointerdown',e=>{e.preventDefault();c.focus();if(st!='play'){if(st=='menu'||dead>.6)start();return}ptr=pt(c,e).x;hold=e.button==2});
+  c.addEventListener('pointermove',e=>{if(st=='play'&&(e.pointerType=='mouse'||e.buttons))ptr=pt(c,e).x});
+  c.addEventListener('pointerup',()=>{hold=false});c.oncontextmenu=e=>e.preventDefault();
+  c._dbg=()=>({start,step,get st(){return st},get m(){return m},get hp(){return hp},get x(){return x},get beams(){return beams}});
+  x=480;m=0;hp=3;grain=0;en=1;inv=0;paid=-1;Y=0;beams=[];dots=[];fx=[];last=480;
+  run(c,k,dt=>{T+=dt;dead+=dt;
+    if(AUTO(ctl)&&!ctl.started){ctl.started=1;start()}
+    if(st=='play')step(dt);else if(dead>.6&&(edge(k,p,'Space')|edge(k,p,'Enter')))start();
+    /* wieza z desek */
+    g.fillStyle='#3b2a20';g.fillRect(0,0,960,540);
+    const sky=g.createLinearGradient(0,0,0,540);sky.addColorStop(0,'#c98d52');sky.addColorStop(1,'#8a5a36');g.fillStyle=sky;g.fillRect(L,0,R-L,540);
+    g.strokeStyle='rgba(43,33,24,.25)';g.lineWidth=3;for(let i=1;i<8;i++){g.beginPath();g.moveTo(L+i*75,0);g.lineTo(L+i*75,540);g.stroke()}
+    for(let y=-(Y%90);y<560;y+=90){for(const sx of[L-34,R+8]){g.fillStyle='#6b4a33';rr(g,sx,y,26,70,5);g.fill();g.lineWidth=3;g.strokeStyle=OUT;g.stroke()}}
+    beams.forEach(b=>{const a=b.gx-b.w/2,z=b.gx+b.w/2;g.fillStyle=b.broken?'rgba(176,122,60,.35)':'#b07a3c';g.strokeStyle=OUT;g.lineWidth=3;
+      for(const[q,w]of[[L,a-L],[z,R-z]]){if(w<1)continue;rr(g,q,b.y-9,w,18,6);g.fill();g.stroke()}
+      if(b.rake&&!b.broken){g.fillStyle='#9aa3ad';for(let q=L+14;q<R-8;q+=26){if(q>a-10&&q<z+10)continue;g.beginPath();g.moveTo(q-7,b.y-9);g.lineTo(q,b.y-24);g.lineTo(q+7,b.y-9);g.closePath();g.fill();g.stroke()}}});
+    dots.forEach(d=>{g.fillStyle=d.gold?'#ffd21e':'#f3e2a0';g.strokeStyle=OUT;g.lineWidth=2.5;g.beginPath();g.ellipse(d.x,d.y,d.gold?11:8,d.gold?15:11,Math.sin(T*3+d.x)*.4,0,7);g.fill();g.stroke()});
+    if(inv<=0||Math.floor(T*12)%2){const up=st=='play'&&en>.02&&(k.Space||k.ArrowUp||k.KeyW||hold);
+      for(const s of[-1,1]){g.save();g.translate(x+s*20,CY);g.rotate(s*(-.5+Math.sin(T*(up?38:10))*.55));g.fillStyle='#ffe48a';g.strokeStyle=OUT;g.lineWidth=2.5;g.beginPath();g.ellipse(s*11,0,15,7,0,0,7);g.fill();g.stroke();g.restore()}
+      chk(g,x,CY,54,'#F5C518',false,st=='play'?Math.sin(T*7)*.12:0)}
+    /* HUD */
+    for(let i=0;i<hp;i++)txt(g,'❤️',30+i*34,30,26);
+    txt(g,Math.floor(m)+' m',930,30,30,'#fff','right');txt(g,'🌾 '+grain,930,66,20,'#ffe48a','right');txt(g,'rekord '+best+' m',930,94,15,'#e8d8c4','right');
+    g.fillStyle='rgba(255,255,255,.25)';rr(g,20,52,140,14,7);g.fill();g.fillStyle='#9AD0F5';rr(g,20,52,Math.max(2,140*en),14,7);g.fill();txt(g,'skrzydła',90,80,14,'#fff');
+    fx.forEach(f=>{f.t+=dt;g.globalAlpha=Math.max(0,1-f.t/1.2);txt(g,f.s,480,300-f.t*30,34,'#fff');g.globalAlpha=1});fx=fx.filter(f=>f.t<1.2);
+    if(st=='menu')panel(g,'Spadający Kurczak 🪶',['Lecisz w dół starej wieży. Traf w luki między belkami!','Ruch: strzałki / A D, myszka albo palec','Machanie skrzydłami (spacja) zwalnia spadanie','Monetki za 100, 250, 500 i 1000 metrów'],'Kliknij albo naciśnij spację');
+    if(st=='end')panel(g,'Bęc!',['Spadłeś '+Math.floor(m)+' m · ziarno: '+grain,'Rekord: '+best+' m'],'Kliknij, żeby spróbować jeszcze raz')});
+}
+
+/* ---------- Kosmiczny Kurnik: ziarnem w lisy w latajacych spodkach ---------- */
+function kosmos(box,ctl){const c=mk(box),g=c.getContext('2d'),k=keys();pad(c,k,{b:[['Space','🌽']]});
+  const GOAL=[3,6,10,15];
+  let st='menu',T=0,dead=0,p={},B,me,hp,inv,wave,score,paid,E=[],S=[],D=[],P=[],fx=[],cool=0,power=0,gap=0,ptr=null,best=ST.get('kosmosB',0);
+  const stars=Array.from({length:70},()=>({x:Math.random()*960,y:Math.random()*540,s:.5+Math.random()*2}));
+  const cl=(v,a,b)=>v<a?a:v>b?b:v;
+  function newWave(){wave++;E=[];gap=0;const hard=1+wave*.07;
+    if(wave%5==0){E.push({kind:'boss',x:480,y:-90,r:62,hp:30+wave*4,max:30+wave*4,t:0,fire:1.5});fx.push({s:'Lis Kapitan!',t:0});return}
+    const n=Math.min(12,4+wave),kind=['zyg','kolo','nur'][(wave-1)%3];
+    for(let i=0;i<n;i++){const e={kind,i,n,r:26,hp:wave>6?2:1,t:-i*.35,x:-60,y:-60,fire:2+Math.random()*4/hard,side:i%2?1:-1,v:hard};E.push(e)}
+    fx.push({s:'Fala '+wave,t:0})}
+  function move(e,dt){e.t+=dt;if(e.kind=='boss'){e.y=Math.min(120,e.y+90*dt);e.x=480+Math.sin(e.t*.8)*330;return}
+    if(e.t<0){e.x=-60;e.y=-60;return}
+    if(e.kind=='zyg'){const u=e.t*150*e.v,w=1040,pass=Math.floor(u/w),q=u%w;const dir=(pass%2?-1:1)*e.side;e.x=dir>0?-40+q:1000-q;e.y=70+(pass%4)*55+Math.sin(e.t*3)*28}
+    else if(e.kind=='kolo'){const a=e.i/e.n*6.283+e.t*.9*e.v,rad=Math.min(1,e.t/1.5);e.x=480+Math.cos(a)*300*rad+Math.sin(e.t*.4)*90;e.y=-60+rad*230+Math.sin(a)*95*rad}
+    else{const hx=110+(e.i%6)*148,hy=80+Math.floor(e.i/6)*70,cyc=(e.t+e.i*.9)%6;const inY=Math.min(1,e.t/1.2);
+      if(cyc<4.2){e.x=hx+Math.sin(e.t*1.7+e.i)*26;e.y=-60+(hy+60)*inY}else{const q=(cyc-4.2)/1.8,s=Math.sin(q*Math.PI);e.x=hx+(me.x-hx)*s*.8;e.y=hy+s*(330-hy)*inY}}}
+  function start(){B=CKU('kosmos');me={x:480,y:470};hp=3+(B.kosmos_h?1:0);inv=0;wave=0;score=0;paid=-1;S=[];D=[];P=[];fx=[];cool=0;power=0;ptr=null;newWave();st='play';dead=0}
+  function end(){st='end';dead=0;if(score>best){best=score;ST.set('kosmosB',best)}}
+  function hurt(){if(inv>0)return;hp--;inv=1.6;power=0;fx.push({s:'Trafiony!',t:0});if(hp<=0)end()}
+  function shoot(){const two=power>0||B.kosmos_s;cool=.24;
+    if(two){S.push({x:me.x-12,y:me.y-30,vx:power>0?-90:0},{x:me.x+12,y:me.y-30,vx:power>0?90:0});if(power>0)S.push({x:me.x,y:me.y-38,vx:0})}else S.push({x:me.x,y:me.y-34,vx:0})}
+  function step(dt){let dx=(k.ArrowRight||k.KeyD?1:0)-(k.ArrowLeft||k.KeyA?1:0),dy=(k.ArrowDown||k.KeyS?1:0)-(k.ArrowUp||k.KeyW?1:0),fire=!!(k.Space||ptr);
+    if(AUTO(ctl)){fire=true;let tx=480,bd=1e9;for(const e of E)if(e.t>=0&&e.y>0){const d=Math.abs(e.x-me.x);if(d<bd){bd=d;tx=e.x}}
+      for(const d of D)if(d.y>me.y-190&&d.y<me.y+20&&Math.abs(d.x-me.x)<55)tx=me.x+(d.x>me.x?-130:130)*(me.x<80||me.x>880?-1:1);
+      const q=tx-me.x;me.x+=Math.sign(q)*Math.min(Math.abs(q),390*dt)}
+    else if(dx||dy){me.x+=dx*430*dt;me.y+=dy*340*dt}else if(ptr){const ax=ptr.x-me.x,ay=ptr.y-40-me.y,l=Math.hypot(ax,ay),s=Math.min(l,620*dt);if(l>1){me.x+=ax/l*s;me.y+=ay/l*s}}
+    me.x=cl(me.x,34,926);me.y=cl(me.y,300,500);
+    cool-=dt;if(fire&&cool<=0)shoot();if(inv>0)inv-=dt;if(power>0)power-=dt;
+    S.forEach(s=>{s.y-=640*dt;s.x+=s.vx*dt});
+    for(const e of E){move(e,dt);if(e.t<0||e.y<-20)continue;
+      e.fire-=dt;if(e.fire<=0){const boss=e.kind=='boss';e.fire=boss?Math.max(.55,1.3-wave*.03):(2.5+Math.random()*4)/e.v;
+        const sp=170+wave*7;if(boss)for(const a of[-.35,0,.35])D.push({x:e.x,y:e.y+40,vx:Math.sin(a)*sp,vy:Math.cos(a)*sp});else if(e.y<330)D.push({x:e.x,y:e.y+18,vx:0,vy:sp})}
+      for(const s of S)if(!s.hit&&Math.hypot(s.x-e.x,(s.y-e.y)*1.5)<e.r+8){s.hit=true;e.hp--;if(e.hp<=0){e.dead=true;score+=e.kind=='boss'?500:10*(wave>6?2:1);
+          for(let i=0;i<10;i++)P.push({x:e.x,y:e.y,vx:(Math.random()-.5)*320,vy:(Math.random()-.5)*320,l:1});
+          if(Math.random()<.07||e.kind=='boss')D.push({x:e.x,y:e.y,vx:0,vy:130,good:e.kind=='boss'?'life':'corn'});break}}
+      if(!e.dead&&Math.hypot(e.x-me.x,e.y-me.y)<e.r+18)hurt()}
+    D.forEach(d=>{d.x+=d.vx*dt;d.y+=d.vy*dt;if(Math.hypot(d.x-me.x,d.y-me.y)<(d.good?38:22)){d.hit=true;
+      if(d.good=='corn'){power=8;fx.push({s:'Kolba! Potrójny strzał',t:0})}else if(d.good=='life'){hp++;fx.push({s:'+1 życie',t:0})}else hurt()}});
+    S=S.filter(s=>!s.hit&&s.y>-20);D=D.filter(d=>!d.hit&&d.y<570);E=E.filter(e=>!e.dead);
+    P.forEach(q=>{q.x+=q.vx*dt;q.y+=q.vy*dt;q.l-=dt*1.8});P=P.filter(q=>q.l>0);
+    if(st=='play'&&!E.length){if(!gap){const t=GOAL.indexOf(wave);if(t>paid)paid=CKP('kosmos',t,paid,'Kosmiczny Kurnik: fala '+wave)}gap+=dt;if(gap>1.4)newWave()}}
+  c.addEventListener('pointerdown',e=>{e.preventDefault();c.focus();if(st!='play'){if(st=='menu'||dead>.6)start();return}ptr=pt(c,e)});
+  c.addEventListener('pointermove',e=>{if(st=='play'&&ptr)ptr=pt(c,e)});
+  for(const ev of['pointerup','pointercancel','pointerleave'])c.addEventListener(ev,()=>{ptr=null});
+  c._dbg=()=>({start,step,get st(){return st},get wave(){return wave},get hp(){return hp},get score(){return score},get E(){return E}});
+  me={x:480,y:470};hp=3;inv=0;wave=0;score=0;
+  function ufo(e){const s=e.r/26;g.save();g.translate(e.x,e.y);g.scale(s,s);g.lineWidth=3/s;g.strokeStyle=OUT;
+    g.fillStyle='rgba(150,220,255,.45)';g.beginPath();g.arc(0,-4,23,Math.PI,0);g.fill();g.stroke();
+    fox(g,0,-9,.3);g.lineWidth=3/s;g.strokeStyle=OUT;
+    g.fillStyle=e.kind=='boss'?'#8b5cf6':e.hp>1?'#e5534b':'#aeb8c4';g.beginPath();g.ellipse(0,5,36,12,0,0,7);g.fill();g.stroke();
+    for(let i=-1;i<=1;i++){g.fillStyle=Math.floor(T*5+i)%2?'#ffe48a':'#fff';g.beginPath();g.arc(i*19,7,3.5,0,7);g.fill()}g.restore()}
+  run(c,k,dt=>{T+=dt;dead+=dt;
+    if(AUTO(ctl)&&!ctl.started){ctl.started=1;start()}
+    if(st=='play')step(dt);else if(dead>.6&&(edge(k,p,'Space')|edge(k,p,'Enter')))start();
+    g.fillStyle='#141a3a';g.fillRect(0,0,960,540);
+    g.fillStyle='#fff';stars.forEach(s=>{s.y=(s.y+s.s*22*dt)%540;g.globalAlpha=.3+s.s*.3;g.fillRect(s.x,s.y,s.s,s.s)});g.globalAlpha=1;
+    E.forEach(e=>{if(e.t>=0)ufo(e)});
+    const boss=E.find(e=>e.kind=='boss');if(boss){g.fillStyle='rgba(255,255,255,.25)';rr(g,330,14,300,14,7);g.fill();g.fillStyle='#e5534b';rr(g,330,14,Math.max(3,300*boss.hp/boss.max),14,7);g.fill()}
+    g.lineWidth=2;g.strokeStyle=OUT;S.forEach(s=>{g.fillStyle='#ffd21e';g.beginPath();g.ellipse(s.x,s.y,5,9,0,0,7);g.fill();g.stroke()});
+    D.forEach(d=>{if(d.good){txt(g,d.good=='life'?'❤️':'🌽',d.x,d.y,28)}else{g.fillStyle='#7be05a';g.beginPath();g.arc(d.x,d.y,8+Math.sin(T*14+d.x)*1.5,0,7);g.fill();g.stroke()}});
+    P.forEach(q=>{g.globalAlpha=q.l;g.fillStyle=q.l>.5?'#ffd21e':'#e8741c';g.beginPath();g.arc(q.x,q.y,3+q.l*4,0,7);g.fill()});g.globalAlpha=1;
+    if(st!='end'&&(inv<=0||Math.floor(T*12)%2)){
+      g.fillStyle='#ff9d2e';g.beginPath();g.moveTo(me.x-12,me.y+24);g.lineTo(me.x,me.y+44+Math.sin(T*30)*6);g.lineTo(me.x+12,me.y+24);g.closePath();g.fill();
+      chk(g,me.x,me.y-10,48,'#F5C518',false);
+      g.fillStyle='#b07a3c';g.strokeStyle=OUT;g.lineWidth=3;g.beginPath();g.moveTo(me.x-34,me.y+4);g.quadraticCurveTo(me.x,me.y+44,me.x+34,me.y+4);g.closePath();g.fill();g.stroke();
+      g.strokeStyle='#e0b46a';g.lineWidth=2;for(let i=-2;i<=2;i++){g.beginPath();g.moveTo(me.x+i*11-6,me.y+10);g.lineTo(me.x+i*11+6,me.y+18);g.stroke()}}
+    if(st!='menu'){for(let i=0;i<hp;i++)txt(g,'❤️',30+i*34,30,26);txt(g,''+score,930,30,28,'#fff','right');txt(g,'Fala '+wave+' · rekord '+best,930,60,15,'#c9d2ff','right')}
+    fx.forEach(f=>{f.t+=dt;g.globalAlpha=Math.max(0,1-f.t/1.3);txt(g,f.s,480,240-f.t*24,38,'#fff');g.globalAlpha=1});fx=fx.filter(f=>f.t<1.3);
+    if(st=='menu')panel(g,'Kosmiczny Kurnik 🚀',['Lisy w latających spodkach chcą porwać jajka!','Lot: strzałki / WASD albo przeciągnij palcem lub myszką','Strzelasz ziarnem: spacja albo trzymany palec','Monetki za obronione fale: 3, 6, 10 i 15'],'Kliknij albo naciśnij spację');
+    if(st=='end')panel(g,'Lisy wygrały tę rundę',['Doleciałeś do fali '+wave+' · punkty: '+score,'Rekord: '+best],'Kliknij, żeby zagrać jeszcze raz')});
+}
+
 /* ---------- lista gier dla strony ---------- */
 window.GRY=[
   {id:'lis',name:'Walnij lisa',built:1,run:walnij,pics:['img/gra-lis.jpg'],desc:'Lisy wyskakują z dziur w kurniku, a Ty je klepiesz! Masz 60 sekund. Seria trafień daje bonus, ale uważaj: za uderzenie kurczaka tracisz punkty.\n\nSterowanie: klik albo dotyk, a na klawiaturze Q W E · A S D · Z X C (każda litera to jedna dziura).'},
@@ -1005,6 +1135,8 @@ window.GRY=[
   {id:'waz',name:'Ziarenko po ziarenku',built:1,run:waz,pics:['img/gra-waz.jpg'],desc:'Zbierasz ziarno, a za Tobą maszerują kolejne kurczaczki! Im dłuższy ogonek, tym trudniej. Nie możesz wpaść na płot ani na własny ogonek. Złote ziarno daje +3 i dwa kurczaczki naraz, a z każdym ziarnem marsz jest trochę szybszy.\n\nSterowanie: strzałki albo WASD, a na telefonie przesuń palcem w stronę, w którą ma skręcić kurczak.'},
   {id:'kurnik',name:'Obrona kurnika',built:1,run:kurnik,pics:['img/gra-kurnik.jpg'],desc:'Lisy idą ścieżką prosto do kurnika po jajka! Wybierz jedną z 3 map (Łąka, Las, Strumyk). Stawiasz zwykłe kury, a potem w menu ulepszeń wybierasz, w co je zmienić:\n\n• Kura ★★★ – coraz mocniejsze jajka\n• Kura lodowa – spowalnia lisy\n• Kura snajperka – strzela daleko i przebija zbroję\n• Kura bombowa – wybuchowe jajka\n• Kogut – przyspiesza kury obok\n• Złota kura – daje ziarno po każdej fali\n• Bank kur – produkuje ziarno w czasie fali (maks. 3 banki, nie wystarczą na całą obronę)\n\nDo tego stawiasz płoty (ulepszane w kamienny mur), które lisy muszą przegryźć, i strachy na wróble, które spowalniają lisy i straszą wrony.\n\nUważaj na szybkie lisy, lisy w zbroi, wrony, mamy lisów i wielkiego lisa co 5 fal. W razie kłopotów użyj deszczu jajek!\n\nSterowanie: myszka albo dotyk. Kliknij postawioną kurę, żeby otworzyć menu ulepszeń, sprzedać ją albo zmienić cel. Klawisze: 1–3 wybór (w menu ulepszeń 1–6), spacja = start fali, F = szybkość, R = deszcz jajek, U = ulepsz, X = sprzedaj.'},
   {id:'football',name:'Chicken Football',built:1,run:football,pics:['img/gra-football.jpg'],desc:'Piłka nożna kurczaków! Ty i Twój bramkarz kontra dwa boty. Mecz trwa 90 sekund.\n\nNajważniejsze: im dłużej biegniesz w jedną stronę, tym bardziej się rozpędzasz i tym mocniej kopiesz piłkę (pasek pod kurczakiem). Bieg w bok albo na ukos nie zabiera rozpędu – traci się go dopiero przy zawróceniu albo zatrzymaniu!\n\nSterowanie: strzałki albo WASD, a na telefonie przytrzymaj palec tam, gdzie kurczak ma biec.'},
-  {id:'pingpong',name:'Chicken Ping Pong',built:1,run:pingpong,pics:['img/gra-pingpong.jpg'],desc:'Ping pong kurczaków! Odbijasz jajko deską, a bot po drugiej stronie stołu robi to samo. Pierwszy do 7 punktów wygrywa.\n\nIm dalej od środka deski trafisz jajko, tym ostrzejszy kąt odbicia. Każde odbicie przyspiesza jajko, więc wymiany robią się szalone. Masz 3 poziomy trudności (Łatwy, Normalny, Trudny) i zapisywany rekord najdłuższej wymiany.\n\nSterowanie: strzałki albo W S, a na telefonie lub myszką przesuwaj palec w górę i w dół.'}
+  {id:'pingpong',name:'Chicken Ping Pong',built:1,run:pingpong,pics:['img/gra-pingpong.jpg'],desc:'Ping pong kurczaków! Odbijasz jajko deską, a bot po drugiej stronie stołu robi to samo. Pierwszy do 7 punktów wygrywa.\n\nIm dalej od środka deski trafisz jajko, tym ostrzejszy kąt odbicia. Każde odbicie przyspiesza jajko, więc wymiany robią się szalone. Masz 3 poziomy trudności (Łatwy, Normalny, Trudny) i zapisywany rekord najdłuższej wymiany.\n\nSterowanie: strzałki albo W S, a na telefonie lub myszką przesuwaj palec w górę i w dół.'},
+  {id:'spada',name:'Spadający Kurczak',built:1,run:spada,pics:['img/gra-spada.jpg'],desc:'Kurczak wypadł z grzędy i leci w dół starej wieży! Traf w luki między belkami, zbieraj ziarno i machaj skrzydłami, żeby zwolnić. Im głębiej, tym szybciej.\n\nSterowanie: strzałki albo A D i spacja, a na telefonie przeciągaj palcem albo użyj joysticka i przycisku 🪶.'},
+  {id:'kosmos',name:'Kosmiczny Kurnik',built:1,run:kosmos,pics:['img/gra-kosmos.jpg'],desc:'Kurczak w latającym gnieździe broni jajek przed lisami w spodkach! Strzelaj ziarnem, omijaj zielony glut i łap kolby kukurydzy. Co 5 fal nadlatuje Lis Kapitan.\n\nSterowanie: strzałki albo WASD i spacja, a na telefonie przeciągaj palcem (strzela sam).'}
 ];
 })();
